@@ -4,6 +4,17 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'c282508',
+    data: '2026-12-25',
+    resumo: 'Banco de dados mudou para o servidor da empresa',
+    itens: [
+      'O sistema passa a usar o mesmo banco do Frotas e do RH, no servidor da empresa. Lançamentos, cadastros, usuários e anexos foram levados junto',
+      'Cadastro de colaboradores agora é único (o mesmo do RH); matrículas antigas de quem foi readmitido ficam inativas, com o número da matrícula no nome',
+      'Só entra quem tem usuário ativo no sistema. As senhas continuam as mesmas',
+      'O app de Campo e o Jurídico ainda usam o banco antigo: registros de campo ficam sem chegar para aprovação até a migração deles',
+    ],
+  },
+  {
     versao: '7695717',
     data: '2026-11-22',
     resumo: 'Menu de botão direito (filtro rápido e ordenação) nos cadastros e nas demais tabelas de dados',
