@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '7a55630',
+    data: '2026-12-26',
+    resumo: 'Colaborador desativado não faz mais login',
+    itens: [
+      'Ao desativar um colaborador, o usuário vinculado a ele é desativado e não entra mais',
+      'A reativação do usuário é manual e só é aceita com o colaborador ativo',
+    ],
+  },
+  {
     versao: 'e21097f',
     data: '2026-12-26',
     resumo: 'Usuários: perfil de Encarregado não muda mais',
