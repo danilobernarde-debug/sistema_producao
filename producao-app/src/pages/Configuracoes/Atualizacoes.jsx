@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '8b392de',
+    data: '2026-12-26',
+    resumo: 'Aprovação do Campo: lançamento e item de aprovação agora ficam ligados',
+    itens: [
+      'Excluir um lançamento que veio do campo devolve o item para "Pendentes", com aviso',
+      'O lançamento mostra o selo "App de campo": quem enviou, quem aprovou e link para o item',
+    ],
+  },
+  {
     versao: '8a8076d',
     data: '2026-12-25',
     resumo: 'Colaboradores: admissão e desligamento passam a ser feitos só pelo RH',
