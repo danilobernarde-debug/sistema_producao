@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient'
 import { Modal } from '../../components/TabelaCRUD'
 import { useAuth } from '../../hooks/useAuth'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
+import { mascaraCelular } from '../../utils/celular'
 
 const ESTILO_INATIVO = {
   display: 'inline-block', marginLeft: 6, padding: '1px 6px', borderRadius: 4,
@@ -18,18 +19,6 @@ function normalizarCelular(valor) {
   if (n.length === 11) n = '55' + n
   if (!n) return ''
   return /^55[1-9]\d9\d{8}$/.test(n) ? n : null
-}
-
-// Máscara 00 0 0000-0000 (se colarem o número com o 55 do país, ele é retirado)
-function mascaraCelular(valor) {
-  let n = valor.replace(/\D/g, '')
-  if (n.length > 11 && n.startsWith('55')) n = n.slice(2)
-  n = n.slice(0, 11)
-  let texto = n.slice(0, 2)
-  if (n.length > 2) texto += ' ' + n.slice(2, 3)
-  if (n.length > 3) texto += ' ' + n.slice(3, 7)
-  if (n.length > 7) texto += '-' + n.slice(7)
-  return texto
 }
 
 export default function GerenciarUsuarios() {
@@ -125,7 +114,10 @@ export default function GerenciarUsuarios() {
       if (!erroTelefone) telefoneSalvo.current = telefone
     }
     setSalvando(false)
-    if (erroTelefone) { setErro('Erro ao salvar o celular: ' + erroTelefone.message); return }
+    if (erroTelefone) {
+      setErro(erroTelefone.code === '23505' ? 'Este celular já está em outro usuário.' : 'Erro ao salvar o celular: ' + erroTelefone.message)
+      return
+    }
     if (error) {
       setErro(error.code === '23505'
         ? 'Este encarregado já está vinculado a outro usuário.'
@@ -182,7 +174,7 @@ export default function GerenciarUsuarios() {
     }
     setSalvando(false)
     if (errRpc) { setErro(errRpc.message); return }
-    if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + errTel.message)
+    if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + (errTel.code === '23505' ? 'o número já está em outro usuário.' : errTel.message))
     setModalNovo(false)
     setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
     await carregarDados()

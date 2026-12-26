@@ -58,10 +58,20 @@ export function AuthProvider({ children }) {
     setCarregando(false)
   }
 
-  async function entrar(email, senha) {
+  // Aceita e-mail ou celular. O celular é resolvido no servidor (Edge Function prod-login-telefone).
+  async function entrar(identificacao, senha) {
     setAviso('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
-    return error
+    const texto = identificacao.trim()
+    if (texto.includes('@')) {
+      const { error } = await supabase.auth.signInWithPassword({ email: texto, password: senha })
+      return error
+    }
+    const { data, error } = await supabase.functions.invoke('prod-login-telefone', { body: { telefone: texto, senha } })
+    if (error) {
+      const resposta = await error.context?.json?.().catch(() => null)
+      return { mensagem: resposta?.erro || 'Não foi possível entrar com o celular. Tente com o e-mail.' }
+    }
+    return (await supabase.auth.setSession(data)).error
   }
 
   async function sair() {

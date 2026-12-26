@@ -20,7 +20,7 @@ export default function Login() {
     setCarregando(false)
     if (error) {
       const banido = error.code === 'user_banned' || /banned/i.test(error.message || '')
-      setErro(banido ? MSG_DESATIVADO : 'E-mail ou senha incorretos.')
+      setErro(error.mensagem || (banido ? MSG_DESATIVADO : 'E-mail ou senha incorretos.'))
     } else {
       navegar('/')
     }
@@ -38,19 +38,20 @@ export default function Login() {
         </div>
 
         {recuperando ? (
-          <RecuperarSenha emailInicial={email} onVoltar={() => setRecuperando(false)} />
+          <RecuperarSenha emailInicial={email.includes('@') ? email.trim() : ''} onVoltar={() => setRecuperando(false)} />
         ) : (
         <form onSubmit={handleSubmit}>
           {(erro || aviso) && <div className="alerta alerta-erro">{erro || aviso}</div>}
 
           <div className="campo-grupo">
-            <label className="campo-label">E-mail</label>
+            <label className="campo-label">E-mail ou celular</label>
             <input
-              type="email"
+              type="text"
               className="campo-input"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="seu@email.com"
+              placeholder="seu@email.com ou 00 0 0000-0000"
+              autoComplete="username"
               required
               autoFocus
             />

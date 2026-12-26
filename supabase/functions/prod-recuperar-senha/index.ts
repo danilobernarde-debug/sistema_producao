@@ -33,6 +33,18 @@ async function rpc(nome: string, args: unknown) {
   return await res.json();
 }
 
+// E-mail do usuário dono do celular ("" se o número não estiver cadastrado).
+async function emailDoCelular(valor: string) {
+  let n = valor.replace(/\D/g, "");
+  if (n.length === 11) n = `55${n}`;
+  if (!/^55\d{11}$/.test(n)) return "";
+  const res = await fetch(`${URL_SUPABASE}/rest/v1/d_auth_telefone?telefone=eq.${n}&select=d_auth_user(email)`, {
+    headers: { apikey: CHAVE, Authorization: `Bearer ${CHAVE}` },
+  });
+  if (!res.ok) throw new Error(`d_auth_telefone: ${res.status} ${await res.text()}`);
+  return String((await res.json())[0]?.d_auth_user?.email ?? "").toLowerCase();
+}
+
 async function hash(email: string, codigo: string) {
   const dados = new TextEncoder().encode(`${CHAVE}|${email}|${codigo}`);
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", dados));
@@ -128,12 +140,15 @@ Deno.serve(async (req) => {
 
   try {
     const corpo = await req.json().catch(() => ({}));
-    const email = String(corpo.email ?? "").trim().toLowerCase();
-    if (!email) return responder({ erro: "Informe o e-mail." }, 400);
+    const celular = String(corpo.telefone ?? "");
+    const email = celular ? await emailDoCelular(celular) : String(corpo.email ?? "").trim().toLowerCase();
+    if (!email && !celular) return responder({ erro: "Informe o e-mail ou o celular." }, 400);
+    // número não cadastrado: responde igual, sem enviar nada
+    if (!email && corpo.acao === "enviar") return responder({ ok: true });
 
     if (corpo.acao === "enviar") {
       // Envia em segundo plano: a resposta é igual e no mesmo tempo para qualquer e-mail.
-      const tarefa = enviarCodigo(email, corpo.canal === "whatsapp" ? "whatsapp" : "email").catch((e) => console.error(e));
+      const tarefa = enviarCodigo(email, celular || corpo.canal === "whatsapp" ? "whatsapp" : "email").catch((e) => console.error(e));
       // deno-lint-ignore no-explicit-any
       (globalThis as any).EdgeRuntime?.waitUntil(tarefa);
       return responder({ ok: true });
