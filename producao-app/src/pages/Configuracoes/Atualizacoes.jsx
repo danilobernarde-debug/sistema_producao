@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '8a8076d',
+    data: '2026-12-25',
+    resumo: 'Colaboradores: admissão e desligamento passam a ser feitos só pelo RH',
+    itens: [
+      'Configurações → Colaboradores: saíram os botões "+ Novo" e "Excluir"; novos colaboradores são cadastrados no RH',
+      'Matrícula, Nome, Cargo e Ativo ficam só para leitura; na produção dá para alterar apenas a Equipe',
+    ],
+  },
+  {
     versao: 'a78d2ac',
     data: '2026-12-25',
     resumo: 'Celular: Observação não fica mais escondida atrás do teclado',
