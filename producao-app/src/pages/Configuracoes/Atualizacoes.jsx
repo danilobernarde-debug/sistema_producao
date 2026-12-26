@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'e42cd22',
+    data: '2026-12-26',
+    resumo: 'Anexos: miniatura que não carregava',
+    itens: [
+      'Em Editar/Visualizar, quando a miniatura de uma foto falha ao carregar, o sistema tenta de novo (até 3 vezes)',
+    ],
+  },
+  {
     versao: '67f2699',
     data: '2026-12-26',
     resumo: 'Novo relatório: Colaboradores por Mês',
