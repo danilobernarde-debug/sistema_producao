@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '53fd590',
+    data: '2026-12-26',
+    resumo: 'Erros do Sistema: erros do app de campo na mesma tela',
+    itens: [
+      'A tela mostra de qual sistema veio o erro (Produção ou App de campo)',
+    ],
+  },
+  {
     versao: 'e7cf821',
     data: '2026-12-26',
     resumo: 'Mensagens de erro claras e tela Erros do Sistema',
