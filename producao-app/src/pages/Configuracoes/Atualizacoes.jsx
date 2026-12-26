@@ -4,6 +4,16 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '51e9b41',
+    data: '2026-12-26',
+    resumo: 'Login: primeiro acesso e recuperação de senha por e-mail ou WhatsApp',
+    itens: [
+      'Na tela de login, "Primeiro acesso ou esqueci a senha" envia um código por e-mail ou WhatsApp para criar uma nova senha',
+      'Configurações → Usuários: campo Celular (WhatsApp) e senha opcional ao criar o usuário',
+      'Depois de salvo, o encarregado vinculado ao usuário não pode mais ser alterado',
+    ],
+  },
+  {
     versao: 'e42cd22',
     data: '2026-12-26',
     resumo: 'Anexos: miniatura que não carregava',
