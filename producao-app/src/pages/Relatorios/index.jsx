@@ -5,6 +5,7 @@ const RELATORIOS = [
   { caminho: '/relatorios/bonificacoes',   icone: '🏆', titulo: 'Bonificações',     descricao: 'Relatório de bonificações por equipe' },
   { caminho: '/relatorios/equipes',        icone: '📊', titulo: 'Relatório WhatsApp', descricao: 'Produção por contrato e equipe com meta' },
   { caminho: '/relatorios/painel',         icone: '🟢', titulo: 'Painel de Equipes',   descricao: 'Status e produção de cada equipe no período' },
+  { caminho: '/relatorios/colaboradores-mes', icone: '👷', titulo: 'Colaboradores por Mês', descricao: 'Equipe de cada colaborador no mês, com detalhe por dia' },
   { caminho: '/relatorios/dashboard',      icone: '📉', titulo: 'Dashboard',           descricao: 'Gráficos, análise mensal e detalhe por equipe' },
 ]
 
