@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '854aba9',
+    data: '2026-12-26',
+    resumo: 'Usuários: cadastrar quem já tem login em outro sistema',
+    itens: [
+      'Novo Usuário com e-mail que já tem login (Frotas, RH) libera o acesso à Produção com a mesma senha',
+      'Excluir é recusado quando o login também tem acesso ao Frotas além de consulta',
+    ],
+  },
+  {
     versao: 'cd6fd52',
     data: '2026-12-26',
     resumo: 'Usuários: colaborador vinculado em todos os perfis',
