@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'a78d2ac',
+    data: '2026-12-25',
+    resumo: 'Celular: Observação não fica mais escondida atrás do teclado',
+    itens: [
+      'Novo e Editar Lançamento: ao tocar em um campo de texto, como Observação, a tela rola para o campo aparecer acima do teclado',
+    ],
+  },
+  {
     versao: 'c282508',
     data: '2026-12-25',
     resumo: 'Banco de dados mudou para o servidor da empresa',
