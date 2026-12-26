@@ -8,6 +8,7 @@ import CampoDinamico from '../../components/CampoDinamico'
 import BotaoCoordsMap from '../../components/BotaoCoordsMap'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
 import GaleriaFotos from '../../components/GaleriaFotos'
+import OrigemCampo from '../../components/OrigemCampo'
 import { verificarDiaDisponibilidade } from '../../utils/disponibilidade'
 
 function fmtDataBR(iso) {
@@ -909,6 +910,8 @@ export default function EditarRegistro() {
       </div>
 
       {erro && <div className="alerta alerta-erro">{erro}</div>}
+
+      <OrigemCampo registroId={id} />
 
       {(() => {
         const colabDisponivel = !!((logicaContrato && tipoEquipeId) || (colaboradores.length > 0 && equipeId))

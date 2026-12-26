@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../supabaseClient'
 import { copiarFotoCampo } from '../../utils/anexosFotos'
 import useMenuColunas from '../../hooks/useMenuColunas'
@@ -80,6 +80,8 @@ export default function AprovacaoCampo() {
   const [aviso, setAviso] = useState('')
   const [aberto, setAberto] = useState(null) // registro exibido no detalhe
   const [camposLabel, setCamposLabel] = useState({})
+  const [params, setParams] = useSearchParams()
+  const itemLink = params.get('item') // vindo do selo "App de campo" do lançamento
   const menu = useMenuColunas(COLUNAS_MENU)
   const registrosVisiveis = filtrarEOrdenar(registros, menu.filtros, menu.ordem, COLUNAS_MENU, valorMenu)
 
@@ -92,6 +94,20 @@ export default function AprovacaoCampo() {
   }, [])
 
   useEffect(() => { carregar(aba) }, [aba])
+
+  // Link direto para um item: vai para a aba dele e abre o detalhe quando a lista chegar
+  useEffect(() => {
+    if (!itemLink) return
+    supabase.from('campo_registros_producao').select('status').eq('id', itemLink).maybeSingle()
+      .then(({ data }) => { if (data) trocarAba(data.status) })
+  }, [itemLink])
+
+  useEffect(() => {
+    const achado = itemLink && registros.find(r => r.id === itemLink)
+    if (!achado) return
+    setAberto(achado)
+    setParams({}, { replace: true })
+  }, [itemLink, registros])
 
   // Quem chama já ligou setCarregando(true) (o efeito não pode chamar setState de forma síncrona).
   async function carregar(statusAba) {
@@ -423,6 +439,14 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
             </Bloco>
           )}
 
+          {pendente && r.lancamento_excluido_id && (
+            <div style={{ ...estilos.faixa, background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }}>
+              <span>
+                Este item já tinha sido aprovado, mas o lançamento nº {r.lancamento_excluido_id} foi excluído
+                em {dataHoraBr(r.lancamento_excluido_em)}. Aprove de novo ou rejeite.
+              </span>
+            </div>
+          )}
           {r.status === 'rejeitado' && r.motivo_rejeicao && (
             <div style={{ ...estilos.faixa, background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }}>
               <span><strong>Motivo da rejeição:</strong> {r.motivo_rejeicao}</span>
