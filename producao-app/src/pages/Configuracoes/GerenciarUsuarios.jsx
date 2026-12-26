@@ -44,6 +44,8 @@ export default function GerenciarUsuarios() {
   useEffect(() => { carregarDados() }, [])
 
   const ehEncarregado = roles.find(r => String(r.id) === String(form.role_id))?.name === 'Encarregado'
+  // quem já foi salvo como Encarregado não muda de perfil (o banco também impede)
+  const perfilTravado = roles.find(r => String(r.id) === String(selecionado?.role_id))?.name === 'Encarregado'
   const opcoesColaboradores = colaboradores.map(c => ({ valor: c.id, label: c.matricula_nome }))
 
   async function carregarDados() {
@@ -367,7 +369,8 @@ export default function GerenciarUsuarios() {
                   </div>
                   <div className="campo-grupo">
                     <label className="campo-label">Perfil de Acesso</label>
-                    <select className="campo-select" value={form.role_id} onChange={e => setForm(p => ({ ...p, role_id: e.target.value }))}>
+                    <select className="campo-select" value={form.role_id} onChange={e => setForm(p => ({ ...p, role_id: e.target.value }))}
+                      disabled={perfilTravado} title={perfilTravado ? 'O perfil de um Encarregado não pode ser alterado' : undefined}>
                       <option value="">Sem perfil</option>
                       {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
