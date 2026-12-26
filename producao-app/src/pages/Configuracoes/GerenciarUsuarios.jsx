@@ -10,7 +10,7 @@ const ESTILO_INATIVO = {
   background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', fontSize: 10, fontWeight: 600,
 }
 
-const MSG_CELULAR = 'Celular inválido. Use DDD + número, por exemplo (63) 99999-9999.'
+const MSG_CELULAR = 'Celular inválido. Use DDD + número, por exemplo 63 9 9999-9999.'
 
 // '' = sem celular; null = inválido; senão devolve com o 55 do país
 function normalizarCelular(valor) {
@@ -18,6 +18,18 @@ function normalizarCelular(valor) {
   if (n.length === 11) n = '55' + n
   if (!n) return ''
   return /^55[1-9]\d9\d{8}$/.test(n) ? n : null
+}
+
+// Máscara 00 0 0000-0000 (se colarem o número com o 55 do país, ele é retirado)
+function mascaraCelular(valor) {
+  let n = valor.replace(/\D/g, '')
+  if (n.length > 11 && n.startsWith('55')) n = n.slice(2)
+  n = n.slice(0, 11)
+  let texto = n.slice(0, 2)
+  if (n.length > 2) texto += ' ' + n.slice(2, 3)
+  if (n.length > 3) texto += ' ' + n.slice(3, 7)
+  if (n.length > 7) texto += '-' + n.slice(7)
+  return texto
 }
 
 export default function GerenciarUsuarios() {
@@ -84,7 +96,7 @@ export default function GerenciarUsuarios() {
     const { data: tel } = await supabase.from('d_auth_telefone').select('telefone').eq('user_uuid', u.uuid).maybeSingle()
     telefoneSalvo.current = tel?.telefone || ''
     // na tela o número aparece sem o 55 do país
-    setForm(p => ({ ...p, telefone: telefoneSalvo.current.slice(2) }))
+    setForm(p => ({ ...p, telefone: mascaraCelular(telefoneSalvo.current) }))
   }
 
   async function salvarPerfil() {
@@ -366,9 +378,9 @@ export default function GerenciarUsuarios() {
                   </div>
                   <div className="campo-grupo">
                     <label className="campo-label">Celular (WhatsApp)</label>
-                    <input className="campo-input" type="tel" value={form.telefone} placeholder="(63) 99999-9999"
+                    <input className="campo-input" type="tel" value={form.telefone} placeholder="00 0 0000-0000" inputMode="numeric"
                       title="Usado para recuperar a senha"
-                      onChange={e => setForm(p => ({ ...p, telefone: e.target.value }))} />
+                      onChange={e => setForm(p => ({ ...p, telefone: mascaraCelular(e.target.value) }))} />
                   </div>
                   <div className="campo-grupo">
                     <label className="campo-label">Perfil de Acesso</label>
@@ -492,7 +504,7 @@ export default function GerenciarUsuarios() {
             </div>
             <div className="campo-grupo">
               <label className="campo-label">Celular (WhatsApp)</label>
-              <input className="campo-input" type="tel" placeholder="(63) 99999-9999" value={formNovo.telefone} onChange={e => setFormNovo(p => ({ ...p, telefone: e.target.value }))} />
+              <input className="campo-input" type="tel" placeholder="00 0 0000-0000" inputMode="numeric" value={formNovo.telefone} onChange={e => setFormNovo(p => ({ ...p, telefone: mascaraCelular(e.target.value) }))} />
             </div>
             <div className="campo-grupo">
               <label className="campo-label">Senha</label>
