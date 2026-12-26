@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth, MSG_DESATIVADO } from '../hooks/useAuth'
+import RecuperarSenha from '../components/RecuperarSenha'
 
 export default function Login() {
   const { entrar, aviso } = useAuth()
@@ -9,6 +10,7 @@ export default function Login() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
+  const [recuperando, setRecuperando] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -35,6 +37,9 @@ export default function Login() {
           </div>
         </div>
 
+        {recuperando ? (
+          <RecuperarSenha emailInicial={email} onVoltar={() => setRecuperando(false)} />
+        ) : (
         <form onSubmit={handleSubmit}>
           {(erro || aviso) && <div className="alerta alerta-erro">{erro || aviso}</div>}
 
@@ -73,7 +78,14 @@ export default function Login() {
               <><div className="spinner" style={{ borderTopColor: 'white' }} /> Entrando...</>
             ) : 'Entrar'}
           </button>
+
+          <button type="button" onClick={() => { setErro(''); setRecuperando(true) }}
+            style={{ display: 'block', margin: '14px auto 0', background: 'none', border: 'none',
+              color: '#1a56db', fontSize: 13, cursor: 'pointer' }}>
+            Primeiro acesso ou esqueci a senha
+          </button>
         </form>
+        )}
       </div>
     </div>
   )

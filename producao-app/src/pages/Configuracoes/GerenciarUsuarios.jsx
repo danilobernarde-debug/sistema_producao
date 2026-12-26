@@ -10,12 +10,22 @@ const ESTILO_INATIVO = {
   background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', fontSize: 10, fontWeight: 600,
 }
 
+const MSG_CELULAR = 'Celular inválido. Use DDD + número, por exemplo (63) 99999-9999.'
+
+// '' = sem celular; null = inválido; senão devolve com o 55 do país
+function normalizarCelular(valor) {
+  let n = valor.replace(/\D/g, '')
+  if (n.length === 11) n = '55' + n
+  if (!n) return ''
+  return /^55[1-9]\d9\d{8}$/.test(n) ? n : null
+}
+
 export default function GerenciarUsuarios() {
   const navegar = useNavigate()
   const { usuario: eu } = useAuth()
   const [usuarios, setUsuarios]               = useState([])
   const [selecionado, setSelecionado]         = useState(null)
-  const [form, setForm]                       = useState({ nome: '', role_id: '', colaborador_id: '', equipe_id: '' })
+  const [form, setForm]                       = useState({ nome: '', role_id: '', colaborador_id: '', equipe_id: '', telefone: '' })
   const [roles, setRoles]                     = useState([])
   const [colaboradores, setColaboradores]     = useState([])
   const [equipes, setEquipes]                 = useState([])
@@ -27,7 +37,7 @@ export default function GerenciarUsuarios() {
   const [sucesso, setSucesso]                 = useState('')
   const [modalNovo, setModalNovo]             = useState(false)
   const [modalSenha, setModalSenha]           = useState(false)
-  const [formNovo, setFormNovo]               = useState({ email: '', senha: '', confirmar: '', nome: '', role_id: '' })
+  const [formNovo, setFormNovo]               = useState({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
   const [formSenha, setFormSenha]             = useState({ senha: '', confirmar: '' })
   const fileInputRef                          = useRef(null)
 
@@ -57,23 +67,32 @@ export default function GerenciarUsuarios() {
     setCarregando(false)
   }
 
+  const telefoneSalvo                         = useRef('')
+
   async function selecionarUsuario(u) {
     setSelecionado(u)
     window.scrollTo({ top: 0 })
     setForm({
       nome: u.nome || '', role_id: u.role_id || '',
-      colaborador_id: u.colaborador_id || '', equipe_id: u.equipe_id || '',
+      colaborador_id: u.colaborador_id || '', equipe_id: u.equipe_id || '', telefone: '',
     })
+    telefoneSalvo.current = ''
     setErro('')
     setSucesso('')
     const { data } = await supabase.from('d_auth_contratos').select('contrato_id').eq('user_uuid', u.uuid)
     setContratosUsuario((data || []).map(c => c.contrato_id))
+    const { data: tel } = await supabase.from('d_auth_telefone').select('telefone').eq('user_uuid', u.uuid).maybeSingle()
+    telefoneSalvo.current = tel?.telefone || ''
+    // na tela o número aparece sem o 55 do país
+    setForm(p => ({ ...p, telefone: telefoneSalvo.current.slice(2) }))
   }
 
   async function salvarPerfil() {
     setSalvando(true)
     setErro('')
     setSucesso('')
+    const telefone = normalizarCelular(form.telefone)
+    if (telefone === null) { setSalvando(false); setErro(MSG_CELULAR); return }
     // Encarregado e equipe só valem para o perfil Encarregado: para os outros perfis o vínculo é mantido como está.
     const vinculo = ehEncarregado
       ? {
@@ -84,7 +103,17 @@ export default function GerenciarUsuarios() {
     const { error } = await supabase.from('d_auth_user')
       .update({ nome: form.nome, role_id: form.role_id || null, ...vinculo })
       .eq('uuid', selecionado.uuid)
+    let erroTelefone = null
+    if (!error && telefone !== telefoneSalvo.current) {
+      const tabela = supabase.from('d_auth_telefone')
+      const res = telefone
+        ? await tabela.upsert({ user_uuid: selecionado.uuid, telefone })
+        : await tabela.delete().eq('user_uuid', selecionado.uuid)
+      erroTelefone = res.error
+      if (!erroTelefone) telefoneSalvo.current = telefone
+    }
     setSalvando(false)
+    if (erroTelefone) { setErro('Erro ao salvar o celular: ' + erroTelefone.message); return }
     if (error) {
       setErro(error.code === '23505'
         ? 'Este encarregado já está vinculado a outro usuário.'
@@ -111,29 +140,39 @@ export default function GerenciarUsuarios() {
 
   async function criarUsuario() {
     setErro('')
-    if (!formNovo.email || !formNovo.senha || !formNovo.nome) {
-      setErro('Preencha e-mail, nome e senha.'); return
+    const email = formNovo.email.trim().toLowerCase()
+    if (!email || !formNovo.nome) {
+      setErro('Preencha e-mail e nome.'); return
     }
+    const telefone = normalizarCelular(formNovo.telefone)
+    if (telefone === null) { setErro(MSG_CELULAR); return }
     if (!formNovo.role_id) {
       setErro('Selecione um perfil de acesso.'); return
     }
     if (formNovo.senha !== formNovo.confirmar) {
       setErro('As senhas não coincidem.'); return
     }
-    if (formNovo.senha.length < 6) {
+    if (formNovo.senha && formNovo.senha.length < 6) {
       setErro('A senha deve ter pelo menos 6 caracteres.'); return
     }
     setSalvando(true)
-    const { error: errRpc } = await supabase.rpc('criar_usuario_auth', {
-      p_email: formNovo.email,
-      p_password: formNovo.senha,
+    // Sem senha informada: grava uma aleatória que ninguém conhece; o usuário cria a dele em "Primeiro acesso".
+    const senha = formNovo.senha || Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('')
+    const { data: novoUuid, error: errRpc } = await supabase.rpc('criar_usuario_auth', {
+      p_email: email,
+      p_password: senha,
       p_nome: formNovo.nome,
       p_role_id: formNovo.role_id,
     })
+    let errTel = null
+    if (!errRpc && telefone) {
+      errTel = (await supabase.from('d_auth_telefone').insert({ user_uuid: novoUuid, telefone })).error
+    }
     setSalvando(false)
     if (errRpc) { setErro(errRpc.message); return }
+    if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + errTel.message)
     setModalNovo(false)
-    setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '' })
+    setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
     await carregarDados()
   }
 
@@ -326,6 +365,12 @@ export default function GerenciarUsuarios() {
                     <input className="campo-input" value={selecionado.email} disabled style={{ background: '#f9fafb', color: '#9ca3af' }} />
                   </div>
                   <div className="campo-grupo">
+                    <label className="campo-label">Celular (WhatsApp)</label>
+                    <input className="campo-input" type="tel" value={form.telefone} placeholder="(63) 99999-9999"
+                      title="Usado para recuperar a senha"
+                      onChange={e => setForm(p => ({ ...p, telefone: e.target.value }))} />
+                  </div>
+                  <div className="campo-grupo">
                     <label className="campo-label">Perfil de Acesso</label>
                     <select className="campo-select" value={form.role_id} onChange={e => setForm(p => ({ ...p, role_id: e.target.value }))}>
                       <option value="">Sem perfil</option>
@@ -336,12 +381,18 @@ export default function GerenciarUsuarios() {
                     <>
                       <div className="campo-grupo">
                         <label className="campo-label">Encarregado vinculado</label>
-                        <SelectPesquisavel
-                          opcoes={opcoesColaboradores}
-                          valor={form.colaborador_id}
-                          onChange={v => setForm(p => ({ ...p, colaborador_id: v }))}
-                          placeholder="Pesquisar colaborador..."
-                        />
+                        {selecionado.colaborador_id ? (
+                          <input className="campo-input" disabled style={{ background: '#f9fafb', color: '#6b7280' }}
+                            title="O encarregado vinculado não pode ser alterado"
+                            value={opcoesColaboradores.find(o => o.valor === selecionado.colaborador_id)?.label || '(colaborador inativo)'} />
+                        ) : (
+                          <SelectPesquisavel
+                            opcoes={opcoesColaboradores}
+                            valor={form.colaborador_id}
+                            onChange={v => setForm(p => ({ ...p, colaborador_id: v }))}
+                            placeholder="Pesquisar colaborador..."
+                          />
+                        )}
                       </div>
                       <div className="campo-grupo">
                         <label className="campo-label">Equipe vinculada</label>
@@ -440,13 +491,21 @@ export default function GerenciarUsuarios() {
               </select>
             </div>
             <div className="campo-grupo">
-              <label className="campo-label">Senha <span className="obrigatorio">*</span></label>
+              <label className="campo-label">Celular (WhatsApp)</label>
+              <input className="campo-input" type="tel" placeholder="(63) 99999-9999" value={formNovo.telefone} onChange={e => setFormNovo(p => ({ ...p, telefone: e.target.value }))} />
+            </div>
+            <div className="campo-grupo">
+              <label className="campo-label">Senha</label>
               <input className="campo-input" type="password" value={formNovo.senha} onChange={e => setFormNovo(p => ({ ...p, senha: e.target.value }))} />
             </div>
             <div className="campo-grupo">
-              <label className="campo-label">Confirmar Senha <span className="obrigatorio">*</span></label>
+              <label className="campo-label">Confirmar Senha</label>
               <input className="campo-input" type="password" value={formNovo.confirmar} onChange={e => setFormNovo(p => ({ ...p, confirmar: e.target.value }))} />
             </div>
+          </div>
+          <div style={{ fontSize: 12, color: '#6b7280' }}>
+            Pode deixar a senha em branco: o usuário cria a dele na tela de login, em "Primeiro acesso ou esqueci a senha",
+            com o código recebido por e-mail ou WhatsApp.
           </div>
           {erro && <div className="erro-mensagem" style={{ marginTop: 8 }}>{erro}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
