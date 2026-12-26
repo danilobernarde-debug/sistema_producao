@@ -88,12 +88,7 @@ export default function GerenciarUsuarios() {
     setSucesso('')
     const telefone = normalizarCelular(form.telefone)
     if (telefone === null) { setSalvando(false); setErro(MSG_CELULAR); return }
-    // O encarregado só vale para o perfil Encarregado: para os outros perfis o vínculo é mantido como está.
-    const vinculo = ehEncarregado
-      ? {
-          colaborador_id: form.colaborador_id ? Number(form.colaborador_id) : null,
-        }
-      : {}
+    const vinculo = { colaborador_id: form.colaborador_id ? Number(form.colaborador_id) : null }
     const { error } = await supabase.from('d_auth_user')
       .update({ nome: form.nome, role_id: form.role_id || null, ...vinculo })
       .eq('uuid', selecionado.uuid)
@@ -113,7 +108,7 @@ export default function GerenciarUsuarios() {
     }
     if (error) {
       setErro(error.code === '23505'
-        ? 'Este encarregado já está vinculado a outro usuário.'
+        ? 'Este colaborador já está vinculado a outro usuário.'
         : error.message)
       return
     }
@@ -375,29 +370,25 @@ export default function GerenciarUsuarios() {
                       {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
                   </div>
-                  {ehEncarregado && (
-                    <>
-                      <div className="campo-grupo">
-                        <label className="campo-label">Encarregado vinculado</label>
-                        {selecionado.colaborador_id ? (
-                          <input className="campo-input" disabled style={{ background: '#f9fafb', color: '#6b7280' }}
-                            title="O encarregado vinculado não pode ser alterado"
-                            value={opcoesColaboradores.find(o => o.valor === selecionado.colaborador_id)?.label || '(colaborador inativo)'} />
-                        ) : (
-                          <SelectPesquisavel
-                            opcoes={opcoesColaboradores}
-                            valor={form.colaborador_id}
-                            onChange={v => setForm(p => ({ ...p, colaborador_id: v }))}
-                            placeholder="Pesquisar colaborador..."
-                          />
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div className="campo-grupo">
+                    <label className="campo-label">Colaborador vinculado</label>
+                    {selecionado.colaborador_id ? (
+                      <input className="campo-input" disabled style={{ background: '#f9fafb', color: '#6b7280' }}
+                        title="O colaborador vinculado não pode ser alterado"
+                        value={opcoesColaboradores.find(o => o.valor === selecionado.colaborador_id)?.label || '(colaborador inativo)'} />
+                    ) : (
+                      <SelectPesquisavel
+                        opcoes={opcoesColaboradores}
+                        valor={form.colaborador_id}
+                        onChange={v => setForm(p => ({ ...p, colaborador_id: v }))}
+                        placeholder="Pesquisar colaborador..."
+                      />
+                    )}
+                  </div>
                 </div>
                 {ehEncarregado && (
                   <div style={{ fontSize: 12, color: '#6b7280', marginTop: -4 }}>
-                    No app de campo, os registros deste usuário já abrem com o encarregado, a equipe dele (do cadastro em Colaboradores) e o contrato preenchidos.
+                    No app de campo, os registros deste usuário já abrem com o colaborador como encarregado, a equipe dele (do cadastro em Colaboradores) e o contrato preenchidos.
                     Lembre de marcar abaixo o contrato da equipe, para o app conseguir ler os cadastros.
                   </div>
                 )}
