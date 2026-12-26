@@ -50,6 +50,9 @@ export default function TabelaCRUD({
   voltarPara,
   filtros = [], // nomes de colunas tipo 'select' que viram dropdowns de filtro
   botoesExtra = null,
+  permitirNovo = true,
+  permitirExcluir = true,
+  tituloEdicao, // (registro) => texto que identifica o registro no título do modal
   abaixoHeader = null, // conteúdo extra renderizado logo abaixo do header (ex: abas de navegação)
 }) {
   const navegar = useNavigate()
@@ -240,7 +243,7 @@ export default function TabelaCRUD({
     colunas.forEach(c => { dados[c.nome] = reg[c.nome] ?? (c.tipo === 'checkbox' ? false : '') })
     setForm(dados)
     setErros({})
-    setModal({ modo: 'editar', id: reg[chavePrimaria] })
+    setModal({ modo: 'editar', id: reg[chavePrimaria], nome: tituloEdicao?.(reg) })
   }
 
   function validar() {
@@ -312,7 +315,7 @@ export default function TabelaCRUD({
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {botoesExtra}
-          <button className="btn btn-primario" onClick={abrirNovo}>+ Novo</button>
+          {permitirNovo && <button className="btn btn-primario" onClick={abrirNovo}>+ Novo</button>}
         </div>
       </div>
 
@@ -459,8 +462,8 @@ export default function TabelaCRUD({
                         <div style={{ display: 'flex', gap: 6 }}>
                           <button className="btn btn-secundario" style={{ padding: '4px 10px', fontSize: 12 }}
                             onClick={() => abrirEditar(r)}>Editar</button>
-                          <button className="btn btn-secundario" style={{ padding: '4px 10px', fontSize: 12, color: '#dc2626', borderColor: '#fca5a5' }}
-                            onClick={() => setConfirmarExcluir(r[chavePrimaria])}>Excluir</button>
+                          {permitirExcluir && <button className="btn btn-secundario" style={{ padding: '4px 10px', fontSize: 12, color: '#dc2626', borderColor: '#fca5a5' }}
+                            onClick={() => setConfirmarExcluir(r[chavePrimaria])}>Excluir</button>}
                         </div>
                       </td>
                     </tr>
@@ -489,7 +492,7 @@ export default function TabelaCRUD({
       {/* Modal criar/editar */}
       {modal && (
         <Modal
-          titulo={modal.modo === 'novo' ? `Novo — ${titulo}` : `Editar — ${titulo}`}
+          titulo={modal.modo === 'novo' ? `Novo — ${titulo}` : `Editar — ${modal.nome || titulo}`}
           onFechar={() => setModal(null)}
         >
           {erros._geral && (
