@@ -103,13 +103,11 @@ export default function GerenciarUsuarios() {
     }
     setSalvando(false)
     if (erroTelefone) {
-      setErro(erroTelefone.code === '23505' ? 'Este celular já está em outro usuário.' : 'Erro ao salvar o celular: ' + erroTelefone.message)
+      setErro('Erro ao salvar o celular: ' + erroTelefone.message)
       return
     }
     if (error) {
-      setErro(error.code === '23505'
-        ? 'Este colaborador já está vinculado a outro usuário.'
-        : error.message)
+      setErro(error.message)
       return
     }
     setSucesso('Perfil salvo.')
@@ -164,7 +162,7 @@ export default function GerenciarUsuarios() {
     setSalvando(false)
     if (errRpc) { setErro(errRpc.message); return }
     if (jaTinhaLogin) alert('Este e-mail já tinha login em outro sistema: o acesso à Produção foi liberado e a senha continua a mesma.')
-    if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + (errTel.code === '23505' ? 'o número já está em outro usuário.' : errTel.message))
+    if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + errTel.message)
     setModalNovo(false)
     setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
     await carregarDados()
@@ -177,7 +175,7 @@ export default function GerenciarUsuarios() {
     const { error } = await supabase.rpc('deletar_usuario_auth', { p_uuid: selecionado.uuid })
     setSalvando(false)
     if (error) {
-      if (error.message.includes('f_prod_registro'))
+      if (error.code === '23503')
         setErro('Não é possível excluir este usuário pois ele possui registros de produção vinculados.')
       else
         setErro(error.message)

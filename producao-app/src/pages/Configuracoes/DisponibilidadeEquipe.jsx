@@ -158,7 +158,7 @@ export default function DisponibilidadeEquipe() {
     setSalvando(false)
 
     if (error) {
-      setErroModal(error.message.includes('duplicate key')
+      setErroModal(error.code === '23505'
         ? 'Já existe um cadastro de disponibilidade para essa equipe nesse mês.'
         : error.message)
       return

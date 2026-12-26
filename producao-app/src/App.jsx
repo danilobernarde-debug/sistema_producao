@@ -34,6 +34,7 @@ import FormBuilder from './pages/Configuracoes/FormBuilder'
 import Metas from './pages/Configuracoes/Metas'
 import Feriados from './pages/Configuracoes/Feriados'
 import Atualizacoes from './pages/Configuracoes/Atualizacoes'
+import LogErros from './pages/Configuracoes/LogErros'
 import ReajustePrecoFixa from './pages/Configuracoes/ReajustePrecoFixa'
 import DisponibilidadeEquipe from './pages/Configuracoes/DisponibilidadeEquipe'
 import Planejamento from './pages/Planejamento'
@@ -153,6 +154,7 @@ export default function App() {
           <Route path="/configuracoes/form-builder" element={<RotaSuperAdmin><FormBuilder /></RotaSuperAdmin>} />
           <Route path="/configuracoes/metas" element={<RotaSuperAdmin><Metas /></RotaSuperAdmin>} />
           <Route path="/configuracoes/feriados" element={<RotaSuperAdmin><Feriados /></RotaSuperAdmin>} />
+          <Route path="/configuracoes/erros" element={<RotaDanilo><LogErros /></RotaDanilo>} />
           <Route path="/configuracoes/atualizacoes" element={<RotaDanilo><Atualizacoes /></RotaDanilo>} />
           <Route path="/configuracoes/reajuste-preco-fixa" element={<RotaSuperAdmin><ReajustePrecoFixa /></RotaSuperAdmin>} />
 

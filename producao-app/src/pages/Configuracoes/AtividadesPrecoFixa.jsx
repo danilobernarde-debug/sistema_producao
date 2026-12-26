@@ -126,7 +126,7 @@ export default function AtividadesPrecoFixa() {
     setSalvando(false)
 
     if (error) {
-      setErroModal(error.message.includes('duplicate key')
+      setErroModal(error.code === '23505'
         ? 'Já existe um preço cadastrado com essa vigência início pra essa atividade.'
         : error.message)
       return

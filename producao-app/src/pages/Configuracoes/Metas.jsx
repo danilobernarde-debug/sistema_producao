@@ -102,7 +102,7 @@ export default function Metas() {
 
     setSalvando(false)
     if (error) {
-      if (error.message?.includes('exclusion constraint') || error.message?.includes('conflicting')) {
+      if (error.code === '23P01') {
         setErro('Período conflita com outro registro já cadastrado para este tipo de equipe.')
       } else {
         setErro(error.message)
