@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'e21097f',
+    data: '2026-12-26',
+    resumo: 'Usuários: perfil de Encarregado não muda mais',
+    itens: [
+      'Usuário salvo como Encarregado não pode mudar de perfil',
+      'A equipe deixou de ser gravada no usuário: vale a do cadastro do colaborador (o app de campo precisa da versão nova)',
+    ],
+  },
+  {
     versao: 'e0852d8',
     data: '2026-12-26',
     resumo: 'Usuários: salvar corrigido e equipe vinda do cadastro do encarregado',
