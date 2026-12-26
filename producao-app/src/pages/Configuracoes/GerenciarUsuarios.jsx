@@ -26,10 +26,9 @@ export default function GerenciarUsuarios() {
   const { usuario: eu } = useAuth()
   const [usuarios, setUsuarios]               = useState([])
   const [selecionado, setSelecionado]         = useState(null)
-  const [form, setForm]                       = useState({ nome: '', role_id: '', colaborador_id: '', equipe_id: '', telefone: '' })
+  const [form, setForm]                       = useState({ nome: '', role_id: '', colaborador_id: '', telefone: '' })
   const [roles, setRoles]                     = useState([])
   const [colaboradores, setColaboradores]     = useState([])
-  const [equipes, setEquipes]                 = useState([])
   const [todosContratos, setTodosContratos]   = useState([])
   const [contratosUsuario, setContratosUsuario] = useState([])
   const [carregando, setCarregando]           = useState(true)
@@ -46,25 +45,18 @@ export default function GerenciarUsuarios() {
 
   const ehEncarregado = roles.find(r => String(r.id) === String(form.role_id))?.name === 'Encarregado'
   const opcoesColaboradores = colaboradores.map(c => ({ valor: c.id, label: c.matricula_nome }))
-  const opcoesEquipes = equipes.map(e => ({
-    valor: e.id,
-    label: e.sistema_producao || e.equipe,
-    sublabel: todosContratos.find(c => c.id === e.contrato_id)?.descricao,
-  }))
 
   async function carregarDados() {
-    const [{ data: uData }, { data: rData }, { data: cData }, { data: colData }, { data: eqData }] = await Promise.all([
+    const [{ data: uData }, { data: rData }, { data: cData }, { data: colData }] = await Promise.all([
       supabase.from('d_auth_user').select('*, d_auth_roles(name)').order('nome'),
       supabase.from('d_auth_roles').select('*').order('name'),
       supabase.from('d_contratos').select('id, descricao').order('descricao'),
       supabase.from('d_colaboradores').select('id, matricula_nome').eq('is_ativo', true).order('matricula_nome'),
-      supabase.from('d_equipes').select('id, equipe, sistema_producao, contrato_id').eq('is_ativo', true).order('sistema_producao'),
     ])
     setUsuarios(uData || [])
     setRoles(rData || [])
     setTodosContratos(cData || [])
     setColaboradores(colData || [])
-    setEquipes(eqData || [])
     setCarregando(false)
   }
 
@@ -75,7 +67,7 @@ export default function GerenciarUsuarios() {
     window.scrollTo({ top: 0 })
     setForm({
       nome: u.nome || '', role_id: u.role_id || '',
-      colaborador_id: u.colaborador_id || '', equipe_id: u.equipe_id || '', telefone: '',
+      colaborador_id: u.colaborador_id || '', telefone: '',
     })
     telefoneSalvo.current = ''
     setErro('')
@@ -94,11 +86,10 @@ export default function GerenciarUsuarios() {
     setSucesso('')
     const telefone = normalizarCelular(form.telefone)
     if (telefone === null) { setSalvando(false); setErro(MSG_CELULAR); return }
-    // Encarregado e equipe só valem para o perfil Encarregado: para os outros perfis o vínculo é mantido como está.
+    // O encarregado só vale para o perfil Encarregado: para os outros perfis o vínculo é mantido como está.
     const vinculo = ehEncarregado
       ? {
           colaborador_id: form.colaborador_id ? Number(form.colaborador_id) : null,
-          equipe_id: form.equipe_id ? Number(form.equipe_id) : null,
         }
       : {}
     const { error } = await supabase.from('d_auth_user')
@@ -398,21 +389,12 @@ export default function GerenciarUsuarios() {
                           />
                         )}
                       </div>
-                      <div className="campo-grupo">
-                        <label className="campo-label">Equipe vinculada</label>
-                        <SelectPesquisavel
-                          opcoes={opcoesEquipes}
-                          valor={form.equipe_id}
-                          onChange={v => setForm(p => ({ ...p, equipe_id: v }))}
-                          placeholder="Pesquisar equipe..."
-                        />
-                      </div>
                     </>
                   )}
                 </div>
                 {ehEncarregado && (
                   <div style={{ fontSize: 12, color: '#6b7280', marginTop: -4 }}>
-                    No app de campo, os registros deste usuário já abrem com a equipe, o contrato dela e o encarregado preenchidos.
+                    No app de campo, os registros deste usuário já abrem com o encarregado, a equipe dele (do cadastro em Colaboradores) e o contrato preenchidos.
                     Lembre de marcar abaixo o contrato da equipe, para o app conseguir ler os cadastros.
                   </div>
                 )}
