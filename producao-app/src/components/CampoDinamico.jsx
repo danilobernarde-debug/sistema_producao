@@ -42,6 +42,13 @@ function InputComMascara({ mascara, valor, onChange, className, placeholder, req
   )
 }
 
+// No celular o teclado cobre o campo: depois que ele abre, rola o campo para o meio da área visível
+function mostrarAcimaDoTeclado(e) {
+  if (!window.matchMedia('(pointer: coarse)').matches) return
+  const el = e.target
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+}
+
 /**
  * Renderiza um campo do formulário baseado no tipo definido em config_campos.
  * Props:
@@ -112,6 +119,7 @@ export default function CampoDinamico({ campo, valor, onChange, erro }) {
           className={`campo-textarea${erro ? ' erro' : ''}`}
           value={valor ?? ''}
           onChange={e => emitir(e.target.value)}
+          onFocus={mostrarAcimaDoTeclado}
           placeholder={placeholder || ''}
           required={obrigatorio}
         />
@@ -169,6 +177,7 @@ export default function CampoDinamico({ campo, valor, onChange, erro }) {
           className={classeInput}
           value={valor ?? ''}
           onChange={e => emitir(e.target.value)}
+          onFocus={tipoHtml === 'text' ? mostrarAcimaDoTeclado : undefined}
           placeholder={placeholder || ''}
           required={obrigatorio}
         />
