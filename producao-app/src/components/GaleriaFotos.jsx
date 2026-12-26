@@ -2,6 +2,16 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { listarAnexosRegistro, enviarAnexoRegistro, excluirAnexo, tipoAnexo, MAX_ARQUIVO } from '../utils/anexosFotos'
 import VisualizadorAnexos from './VisualizadorAnexos'
 
+// o SharePoint às vezes falha no primeiro carregamento; recria a <img> para tentar de novo
+function FotoMiniatura({ url, nome }) {
+  const [tentativa, setTentativa] = useState(0)
+  return (
+    <img key={tentativa} src={url} alt={nome} loading="lazy"
+      onError={() => { if (tentativa < 3) setTimeout(() => setTentativa(tentativa + 1), 1500 * (tentativa + 1)) }}
+      style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 6, border: '1px solid #e5e7eb', display: 'block' }} />
+  )
+}
+
 // Anexos de um lançamento. Todos abrem no visualizador em tela cheia (← →, Esc): foto e PDF são exibidos; os outros tipos mostram o botão Baixar.
 // Com editavel, também adiciona e remove anexos.
 export default function GaleriaFotos({ registroId, editavel = false }) {
@@ -96,7 +106,7 @@ export default function GaleriaFotos({ registroId, editavel = false }) {
             } else if (tipo === 'imagem') {
               conteudo = (
                 <button type="button" onClick={() => setAberto(indiceDe(a.id))} title="Clique para ampliar" style={{ padding: 0, border: 'none', background: 'none', cursor: 'zoom-in', width: '100%' }}>
-                  <img src={a.url} alt={a.nome} loading="lazy" style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 6, border: '1px solid #e5e7eb', display: 'block' }} />
+                  <FotoMiniatura url={a.url} nome={a.nome} />
                 </button>
               )
             } else if (tipo === 'pdf') {
