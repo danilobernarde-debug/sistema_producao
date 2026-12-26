@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '67f2699',
+    data: '2026-12-26',
+    resumo: 'Novo relatório: Colaboradores por Mês',
+    itens: [
+      'Relatórios → Colaboradores por Mês: equipe em que cada colaborador mais participou, com detalhe por dia e valor',
+      'Filtro por período e contrato, e botão para baixar em HTML',
+    ],
+  },
+  {
     versao: '8b392de',
     data: '2026-12-26',
     resumo: 'Aprovação do Campo: lançamento e item de aprovação agora ficam ligados',
