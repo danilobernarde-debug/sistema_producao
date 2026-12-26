@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'e0852d8',
+    data: '2026-12-26',
+    resumo: 'Usuários: salvar corrigido e equipe vinda do cadastro do encarregado',
+    itens: [
+      'Salvar Perfil voltou a funcionar (dava erro "infinite recursion")',
+      'Usuário Encarregado: basta vincular o colaborador; a equipe vem do cadastro dele',
+    ],
+  },
+  {
     versao: '5f43523',
     data: '2026-12-26',
     resumo: 'Login com celular',
