@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'cd6fd52',
+    data: '2026-12-26',
+    resumo: 'Usuários: colaborador vinculado em todos os perfis',
+    itens: [
+      'O campo Colaborador vinculado aparece para qualquer perfil (antes só Encarregado) e não muda depois de salvo',
+    ],
+  },
+  {
     versao: '7a55630',
     data: '2026-12-26',
     resumo: 'Colaborador desativado não faz mais login',
