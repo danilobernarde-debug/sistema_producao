@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'e7cf821',
+    data: '2026-12-26',
+    resumo: 'Mensagens de erro claras e tela Erros do Sistema',
+    itens: [
+      'Erros do banco aparecem em português claro (ex.: "Já existe um usuário com esse nome")',
+      'Configurações → Erros do Sistema: erros que os usuários receberam, com data, usuário e tela',
+    ],
+  },
+  {
     versao: '854aba9',
     data: '2026-12-26',
     resumo: 'Usuários: cadastrar quem já tem login em outro sistema',
