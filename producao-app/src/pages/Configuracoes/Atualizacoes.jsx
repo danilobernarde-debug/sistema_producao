@@ -4,6 +4,16 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '5f43523',
+    data: '2026-12-26',
+    resumo: 'Login com celular',
+    itens: [
+      'A tela de login aceita e-mail ou celular, com a mesma senha (o celular precisa estar salvo no usuário)',
+      'Recuperar a senha por WhatsApp agora pede o número do celular',
+      'Cada celular só pode estar em um usuário',
+    ],
+  },
+  {
     versao: 'a35d627',
     data: '2026-12-26',
     resumo: 'Usuários: criação corrigida e máscara no celular',
