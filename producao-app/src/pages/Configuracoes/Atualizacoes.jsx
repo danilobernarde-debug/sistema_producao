@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'a35d627',
+    data: '2026-12-26',
+    resumo: 'Usuários: criação corrigida e máscara no celular',
+    itens: [
+      'Criar usuário voltou a funcionar (dava erro "gen_salt does not exist")',
+      'Campo Celular (WhatsApp) com máscara 00 0 0000-0000',
+    ],
+  },
+  {
     versao: '51e9b41',
     data: '2026-12-26',
     resumo: 'Login: primeiro acesso e recuperação de senha por e-mail ou WhatsApp',
