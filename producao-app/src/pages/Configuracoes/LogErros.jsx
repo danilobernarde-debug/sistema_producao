@@ -7,6 +7,7 @@ import { filtrarEOrdenar } from '../../utils/filtroColunas'
 // Botão direito nas colunas (filtro rápido + ordenação). Datas em horário de Brasília.
 const COLUNAS = {
   criado_em: { titulo: 'Data / Hora',          tipo: 'data' },
+  sistema:   { titulo: 'Sistema',              tipo: 'texto' },
   email:     { titulo: 'Usuário',              tipo: 'texto' },
   tela:      { titulo: 'Tela',                 tipo: 'texto' },
   exibida:   { titulo: 'Mensagem mostrada',    tipo: 'texto' },
@@ -69,6 +70,7 @@ export default function LogErros() {
                   <td {...menu.tdProps('criado_em', brt(e.criado_em)?.slice(0, 10), brt(e.criado_em)?.slice(0, 10).split('-').reverse().join('/'))} style={{ ...celula, whiteSpace: 'nowrap' }}>
                     {new Date(e.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
                   </td>
+                  <td {...menu.tdProps('sistema', e.sistema, e.sistema)} style={{ ...celula, whiteSpace: 'nowrap' }}>{e.sistema}</td>
                   <td {...menu.tdProps('email', e.email, e.email)} style={celula}>{e.email}</td>
                   <td {...menu.tdProps('tela', e.tela, e.tela)} style={celula} title={e.acao}>{e.tela}</td>
                   <td {...menu.tdProps('exibida', e.exibida, e.exibida)} style={celula}>{e.exibida}</td>
