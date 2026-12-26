@@ -150,6 +150,7 @@ export default function GerenciarUsuarios() {
     setSalvando(true)
     // Sem senha informada: grava uma aleatória que ninguém conhece; o usuário cria a dele em "Primeiro acesso".
     const senha = formNovo.senha || Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('')
+    const { data: jaTinhaLogin } = await supabase.rpc('fn_prod_login_existe', { p_email: email })
     const { data: novoUuid, error: errRpc } = await supabase.rpc('criar_usuario_auth', {
       p_email: email,
       p_password: senha,
@@ -162,6 +163,7 @@ export default function GerenciarUsuarios() {
     }
     setSalvando(false)
     if (errRpc) { setErro(errRpc.message); return }
+    if (jaTinhaLogin) alert('Este e-mail já tinha login em outro sistema: o acesso à Produção foi liberado e a senha continua a mesma.')
     if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + (errTel.code === '23505' ? 'o número já está em outro usuário.' : errTel.message))
     setModalNovo(false)
     setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
@@ -484,6 +486,7 @@ export default function GerenciarUsuarios() {
             </div>
           </div>
           <div style={{ fontSize: 12, color: '#6b7280' }}>
+            Se o e-mail já tiver login em outro sistema (Frotas, RH), o acesso é liberado com a senha que a pessoa já usa.
             Pode deixar a senha em branco: o usuário cria a dele na tela de login, em "Primeiro acesso ou esqueci a senha",
             com o código recebido por e-mail ou WhatsApp.
           </div>
