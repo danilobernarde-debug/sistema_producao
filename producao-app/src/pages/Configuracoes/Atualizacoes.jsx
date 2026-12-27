@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '301e393',
+    data: '2026-12-27',
+    resumo: 'Aprovação do campo: localização do turno',
+    itens: [
+      'Mostra onde o turno foi aberto e finalizado, com link para o mapa e a distância entre os pontos',
+    ],
+  },
+  {
     versao: 'f576b86',
     data: '2026-12-26',
     resumo: 'Usuários: colaborador vinculado já no cadastro',
