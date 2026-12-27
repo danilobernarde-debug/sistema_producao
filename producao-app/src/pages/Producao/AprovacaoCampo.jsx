@@ -60,6 +60,17 @@ function textoValor(v) {
   if (typeof v === 'object') return JSON.stringify(v)
   return String(v)
 }
+// O app grava a posição da foto de abertura/fim como "lat, lon (±N m)".
+function lerLocal(texto) {
+  const m = /^\s*(-?[\d.]+),\s*(-?[\d.]+)(?:\s*\(±(\d+) m\))?/.exec(texto || '')
+  return m ? { lat: Number(m[1]), lon: Number(m[2]), precisao: m[3] ? Number(m[3]) : null } : null
+}
+function distanciaMetros(a, b) {
+  const rad = g => (g * Math.PI) / 180
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.sqrt(h))
+}
 function mensagemErro(error) {
   const msg = error?.message || 'Erro desconhecido.'
   if (error?.code === '42P01' || error?.code === 'PGRST205' || /does not exist|schema cache/i.test(msg)) {
@@ -369,7 +380,11 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   const total = atividades.reduce((s, a) => s + (a._valor || 0), 0)
   const semPreco = atividades.filter(a => a._valor === null).length
   const pendente = r.status === 'pendente'
-  const metaRegistro = Object.entries(r.metadata_registro || {}).filter(([, v]) => textoValor(v) !== null)
+  const metaRegistro = Object.entries(r.metadata_registro || {})
+    .filter(([k, v]) => !k.startsWith('localizacao_') && textoValor(v) !== null)
+  const locais = [['Abertura', r.metadata_registro?.localizacao_inicio], ['Fim', r.metadata_registro?.localizacao_fim]]
+    .map(([rotulo, texto]) => ({ rotulo, ponto: lerLocal(texto) }))
+  const distancia = locais.every(l => l.ponto) ? distanciaMetros(locais[0].ponto, locais[1].ponto) : null
 
   async function aprovar() {
     if (semPreco > 0 && !window.confirm(
@@ -438,6 +453,29 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
               </div>
             </Bloco>
           )}
+
+          <Bloco titulo="Localização do turno">
+            {locais.every(l => !l.ponto) ? (
+              <div style={{ color: '#6b7280', fontSize: 13 }}>Sem localização registrada.</div>
+            ) : (
+              <div style={estilos.gridInfo}>
+                {locais.map(({ rotulo, ponto }) => (
+                  <Info key={rotulo} rotulo={rotulo} valor={ponto && (
+                    <>
+                      <a href={`https://www.google.com/maps?q=${ponto.lat},${ponto.lon}`} target="_blank" rel="noreferrer">
+                        Ver no mapa
+                      </a>
+                      {ponto.precisao !== null && <span style={{ color: '#6b7280' }}> · ±{ponto.precisao} m</span>}
+                    </>
+                  )} />
+                ))}
+                {distancia !== null && (
+                  <Info rotulo="Distância entre os pontos"
+                    valor={distancia < 1000 ? `${Math.round(distancia)} m` : `${numero.format(Math.round(distancia / 100) / 10)} km`} />
+                )}
+              </div>
+            )}
+          </Bloco>
 
           {pendente && r.lancamento_excluido_id && (
             <div style={{ ...estilos.faixa, background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }}>
