@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabaseClient'
+import VisualizadorFoto from './VisualizadorFotoCampo'
 
 // Aba "Em andamento" da aprovação do campo: turnos abertos no app, só para acompanhar.
 // O app regrava a linha enquanto há internet e a apaga ao finalizar ou descartar o turno.
@@ -92,6 +93,7 @@ export default function TurnosAbertos({ camposLabel }) {
 function Detalhe({ turno, camposLabel, onFechar }) {
   const { atividades = [], colaboradores = [], fotos = [], metadata = {} } = turno.dados
   const [urls, setUrls] = useState({})
+  const [fotoAberta, setFotoAberta] = useState(null) // índice da foto ampliada
   const caminhos = fotos.map(f => f.storage_path).join('|')
 
   useEffect(() => {
@@ -103,6 +105,7 @@ function Detalhe({ turno, camposLabel, onFechar }) {
     return () => { vivo = false }
   }, [caminhos])
 
+  const comUrl = fotos.map(f => ({ ...f, _url: urls[f.storage_path] || null }))
   const mapa = linkMapa(metadata.localizacao_inicio)
   const campos = Object.entries(metadata).filter(([k, v]) => !k.startsWith('localizacao_') && v !== null && v !== '' && typeof v !== 'object')
 
@@ -126,12 +129,22 @@ function Detalhe({ turno, camposLabel, onFechar }) {
       <div>{colaboradores.join(', ') || '-'}</div>
       <h4>Fotos ({fotos.length})</h4>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {fotos.map(f => urls[f.storage_path] && (
-          <a key={f.storage_path} href={urls[f.storage_path]} target="_blank" rel="noreferrer">
-            <img src={urls[f.storage_path]} alt="Foto do turno" style={{ width: 140, height: 130, objectFit: 'cover', borderRadius: 6 }} />
-          </a>
+        {comUrl.map((f, i) => f._url && (
+          <button key={f.storage_path} type="button" onClick={() => setFotoAberta(i)} title="Clique para ampliar"
+            style={{ padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}>
+            <img src={f._url} alt="Foto do turno" style={{ width: 140, height: 130, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+          </button>
         ))}
       </div>
+      {fotoAberta !== null && comUrl[fotoAberta]?._url && (
+        <VisualizadorFoto
+          fotos={comUrl}
+          indice={fotoAberta}
+          onMudar={setFotoAberta}
+          onFechar={() => setFotoAberta(null)}
+          nomeBase={`turno-${dataBr(turno.data_producao).replaceAll('/', '-')}`}
+        />
+      )}
     </div>
   )
 }
