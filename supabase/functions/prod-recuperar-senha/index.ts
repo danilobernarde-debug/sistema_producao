@@ -154,6 +154,13 @@ Deno.serve(async (req) => {
       return responder({ ok: true });
     }
 
+    if (corpo.acao === "conferir") {
+      const codigo = String(corpo.codigo ?? "").replace(/\D/g, "");
+      const ok = await rpc("fn_prod_senha_checar", { p_email: email, p_hash: await hash(email, codigo) });
+      if (!ok) return responder({ erro: "Código inválido ou vencido. Peça um novo se precisar." }, 400);
+      return responder({ ok: true });
+    }
+
     if (corpo.acao === "trocar") {
       const codigo = String(corpo.codigo ?? "").replace(/\D/g, "");
       const senha = String(corpo.senha ?? "");
