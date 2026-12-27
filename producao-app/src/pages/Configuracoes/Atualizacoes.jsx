@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'c05c8ac',
+    data: '2026-12-27',
+    resumo: 'Aprovação do campo: limite na atualização automática',
+    itens: [
+      'A aba Em andamento atualiza sozinha por 10 minutos; depois, só recarregando a tela',
+    ],
+  },
+  {
     versao: 'dfe7ba8',
     data: '2026-12-27',
     resumo: 'Aprovação do campo: fotos do turno em andamento',
