@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'f576b86',
+    data: '2026-12-26',
+    resumo: 'Usuários: colaborador vinculado já no cadastro',
+    itens: [
+      'Novo Usuário tem o campo Colaborador vinculado, abaixo do e-mail',
+    ],
+  },
+  {
     versao: '53fd590',
     data: '2026-12-26',
     resumo: 'Erros do Sistema: erros do app de campo na mesma tela',
