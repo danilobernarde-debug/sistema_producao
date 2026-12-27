@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'dfe7ba8',
+    data: '2026-12-27',
+    resumo: 'Aprovação do campo: fotos do turno em andamento',
+    itens: [
+      'As fotos abrem no visualizador, com navegação e download, como nos pendentes',
+    ],
+  },
+  {
     versao: '475a259',
     data: '2026-12-27',
     resumo: 'Aprovação do campo: turnos em andamento',
