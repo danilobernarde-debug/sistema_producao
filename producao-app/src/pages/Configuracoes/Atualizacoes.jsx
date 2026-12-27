@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '475a259',
+    data: '2026-12-27',
+    resumo: 'Aprovação do campo: turnos em andamento',
+    itens: [
+      'Nova aba Em andamento mostra os turnos abertos no app de campo; somem ao finalizar ou descartar',
+    ],
+  },
+  {
     versao: '301e393',
     data: '2026-12-27',
     resumo: 'Aprovação do campo: localização do turno',
