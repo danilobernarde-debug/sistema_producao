@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient'
 import { copiarFotoCampo } from '../../utils/anexosFotos'
 import useMenuColunas from '../../hooks/useMenuColunas'
 import { filtrarEOrdenar } from '../../utils/filtroColunas'
+import TurnosAbertos from './TurnosAbertos'
 
 // Fila de aprovação da produção lançada pelo app de campo (app_campo).
 // O encarregado grava em campo_registros_producao (+ filhas); aqui o escritório confere e
@@ -104,7 +105,7 @@ export default function AprovacaoCampo() {
     })
   }, [])
 
-  useEffect(() => { carregar(aba) }, [aba])
+  useEffect(() => { if (aba !== 'aberto') carregar(aba) }, [aba])
 
   // Link direto para um item: vai para a aba dele e abre o detalhe quando a lista chegar
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function AprovacaoCampo() {
 
   function trocarAba(chave) {
     if (chave === aba) return
-    setCarregando(true)
+    setCarregando(chave !== 'aberto')
     setAba(chave)
   }
 
@@ -218,9 +219,11 @@ export default function AprovacaoCampo() {
     <div className="pagina">
       <div className="pagina-header">
         <h1 className="pagina-titulo">Aprovação — Produção do Campo</h1>
-        <button className="btn btn-secundario" onClick={recarregar} disabled={carregando}>
-          ↻ Atualizar
-        </button>
+        {aba !== 'aberto' && (
+          <button className="btn btn-secundario" onClick={recarregar} disabled={carregando}>
+            ↻ Atualizar
+          </button>
+        )}
       </div>
 
       {aviso && (
@@ -236,6 +239,9 @@ export default function AprovacaoCampo() {
       )}
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        <button onClick={() => trocarAba('aberto')} className={`btn ${aba === 'aberto' ? 'btn-primario' : 'btn-secundario'}`}>
+          Em andamento
+        </button>
         {ABAS.map(a => (
           <button
             key={a.key}
@@ -252,7 +258,9 @@ export default function AprovacaoCampo() {
         ))}
       </div>
 
-      <div className="card" style={{ padding: 0 }}>
+      {aba === 'aberto' && <TurnosAbertos camposLabel={camposLabel} />}
+
+      <div className="card" style={{ padding: 0, display: aba === 'aberto' ? 'none' : undefined }}>
         {carregando ? (
           <div className="loading" style={{ padding: 40 }}><div className="spinner" />Carregando...</div>
         ) : registros.length === 0 ? (
