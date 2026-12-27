@@ -37,7 +37,7 @@ export default function GerenciarUsuarios() {
   const [sucesso, setSucesso]                 = useState('')
   const [modalNovo, setModalNovo]             = useState(false)
   const [modalSenha, setModalSenha]           = useState(false)
-  const [formNovo, setFormNovo]               = useState({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
+  const [formNovo, setFormNovo]               = useState({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '', colaborador_id: '' })
   const [formSenha, setFormSenha]             = useState({ senha: '', confirmar: '' })
   const fileInputRef                          = useRef(null)
 
@@ -159,12 +159,18 @@ export default function GerenciarUsuarios() {
     if (!errRpc && telefone) {
       errTel = (await supabase.from('d_auth_telefone').insert({ user_uuid: novoUuid, telefone })).error
     }
+    let errColab = null
+    if (!errRpc && formNovo.colaborador_id) {
+      errColab = (await supabase.from('d_auth_user')
+        .update({ colaborador_id: Number(formNovo.colaborador_id) }).eq('uuid', novoUuid)).error
+    }
     setSalvando(false)
     if (errRpc) { setErro(errRpc.message); return }
+    if (errColab) alert('Usuário criado, mas o colaborador não foi vinculado: ' + errColab.message)
     if (jaTinhaLogin) alert('Este e-mail já tinha login em outro sistema: o acesso à Produção foi liberado e a senha continua a mesma.')
     if (errTel) alert('Usuário criado, mas o celular não foi salvo: ' + errTel.message)
     setModalNovo(false)
-    setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '' })
+    setFormNovo({ email: '', senha: '', confirmar: '', nome: '', role_id: '', telefone: '', colaborador_id: '' })
     await carregarDados()
   }
 
@@ -462,6 +468,15 @@ export default function GerenciarUsuarios() {
             <div className="campo-grupo">
               <label className="campo-label">E-mail <span className="obrigatorio">*</span></label>
               <input className="campo-input" type="email" value={formNovo.email} onChange={e => setFormNovo(p => ({ ...p, email: e.target.value }))} />
+            </div>
+            <div className="campo-grupo">
+              <label className="campo-label">Colaborador vinculado</label>
+              <SelectPesquisavel
+                opcoes={opcoesColaboradores}
+                valor={formNovo.colaborador_id}
+                onChange={v => setFormNovo(p => ({ ...p, colaborador_id: v }))}
+                placeholder="Pesquisar colaborador..."
+              />
             </div>
             <div className="campo-grupo">
               <label className="campo-label">Perfil de Acesso <span className="obrigatorio">*</span></label>
