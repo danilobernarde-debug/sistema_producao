@@ -6,6 +6,8 @@ import VisualizadorFoto from './VisualizadorFotoCampo'
 // O app regrava a linha enquanto há internet e a apaga ao finalizar ou descartar o turno.
 // SQL: app_campo/supabase/migracao_turnos_abertos.sql
 const INTERVALO_MS = 30_000
+// Depois disso para de consultar sozinho (aba esquecida aberta); recarregar a tela recomeça.
+const LIMITE_AUTOMATICO_MS = 10 * 60_000
 
 const dataBr = iso => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '-')
 const dataHoraBr = iso => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-')
@@ -18,6 +20,7 @@ export default function TurnosAbertos({ camposLabel }) {
   const [turnos, setTurnos] = useState(null)
   const [erro, setErro] = useState('')
   const [abertoId, setAbertoId] = useState(null)
+  const [pausado, setPausado] = useState(false)
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.from('campo_turnos_abertos').select('*').order('aberto_em', { ascending: false })
@@ -50,13 +53,19 @@ export default function TurnosAbertos({ camposLabel }) {
   useEffect(() => {
     const primeira = setTimeout(carregar, 0)
     const relogio = setInterval(carregar, INTERVALO_MS)
-    return () => { clearTimeout(primeira); clearInterval(relogio) }
+    const limite = setTimeout(() => { clearInterval(relogio); setPausado(true) }, LIMITE_AUTOMATICO_MS)
+    return () => { clearTimeout(primeira); clearTimeout(limite); clearInterval(relogio) }
   }, [carregar])
 
   const turno = turnos?.find(t => t.id === abertoId)
 
   return (
     <>
+      {pausado && (
+        <div style={{ fontSize: 13, color: '#92400e', marginBottom: 8 }}>
+          Atualização automática pausada após 10 minutos. Recarregue a tela para ver os dados atuais.
+        </div>
+      )}
       {erro && <div className="card" style={{ color: '#991b1b', marginBottom: 12 }}>{erro}</div>}
       <div className="card" style={{ padding: 0 }}>
         {turnos === null ? (
