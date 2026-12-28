@@ -95,6 +95,7 @@ export default function AprovacaoCampo() {
   const [camposLabel, setCamposLabel] = useState({})
   const [params, setParams] = useSearchParams()
   const itemLink = params.get('item') // vindo do selo "App de campo" do lançamento
+  const [atualizacao, setAtualizacao] = useState(0) // botão Atualizar da aba Em andamento
   const menu = useMenuColunas(COLUNAS_MENU)
   const registrosVisiveis = filtrarEOrdenar(registros, menu.filtros, menu.ordem, COLUNAS_MENU, valorMenu)
 
@@ -220,11 +221,13 @@ export default function AprovacaoCampo() {
     <div className="pagina">
       <div className="pagina-header">
         <h1 className="pagina-titulo">Aprovação — Produção do Campo</h1>
-        {aba !== 'aberto' && (
-          <button className="btn btn-secundario" onClick={recarregar} disabled={carregando}>
-            ↻ Atualizar
-          </button>
-        )}
+        <button
+          className="btn btn-secundario"
+          onClick={aba === 'aberto' ? () => setAtualizacao(n => n + 1) : recarregar}
+          disabled={aba !== 'aberto' && carregando}
+        >
+          ↻ Atualizar
+        </button>
       </div>
 
       {aviso && (
@@ -259,7 +262,7 @@ export default function AprovacaoCampo() {
         ))}
       </div>
 
-      {aba === 'aberto' && <TurnosAbertos camposLabel={camposLabel} />}
+      {aba === 'aberto' && <TurnosAbertos camposLabel={camposLabel} atualizacao={atualizacao} />}
 
       <div className="card" style={{ padding: 0, display: aba === 'aberto' ? 'none' : undefined }}>
         {carregando ? (

@@ -16,11 +16,12 @@ const linkMapa = texto => {
   return m ? `https://www.google.com/maps?q=${m[1]},${m[2]}` : null
 }
 
-export default function TurnosAbertos({ camposLabel }) {
+export default function TurnosAbertos({ camposLabel, atualizacao }) {
   const [turnos, setTurnos] = useState(null)
   const [erro, setErro] = useState('')
   const [abertoId, setAbertoId] = useState(null)
-  const [pausado, setPausado] = useState(false)
+  const [pausadoEm, setPausadoEm] = useState(null)
+  const pausado = pausadoEm === atualizacao // o botão Atualizar recomeça o automático
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.from('campo_turnos_abertos').select('*').order('aberto_em', { ascending: false })
@@ -53,9 +54,9 @@ export default function TurnosAbertos({ camposLabel }) {
   useEffect(() => {
     const primeira = setTimeout(carregar, 0)
     const relogio = setInterval(carregar, INTERVALO_MS)
-    const limite = setTimeout(() => { clearInterval(relogio); setPausado(true) }, LIMITE_AUTOMATICO_MS)
+    const limite = setTimeout(() => { clearInterval(relogio); setPausadoEm(atualizacao) }, LIMITE_AUTOMATICO_MS)
     return () => { clearTimeout(primeira); clearTimeout(limite); clearInterval(relogio) }
-  }, [carregar])
+  }, [carregar, atualizacao])
 
   const turno = turnos?.find(t => t.id === abertoId)
 
@@ -63,7 +64,7 @@ export default function TurnosAbertos({ camposLabel }) {
     <>
       {pausado && (
         <div style={{ fontSize: 13, color: '#92400e', marginBottom: 8 }}>
-          Atualização automática pausada após 10 minutos. Recarregue a tela para ver os dados atuais.
+          Atualização automática pausada após 10 minutos. Clique em Atualizar para ver os dados atuais.
         </div>
       )}
       {erro && <div className="card" style={{ color: '#991b1b', marginBottom: 12 }}>{erro}</div>}
