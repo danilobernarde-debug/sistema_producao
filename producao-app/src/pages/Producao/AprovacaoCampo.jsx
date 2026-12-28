@@ -394,6 +394,12 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   const pendente = r.status === 'pendente'
   const metaRegistro = Object.entries(r.metadata_registro || {})
     .filter(([k, v]) => !k.startsWith('localizacao_') && textoValor(v) !== null)
+  // o banco devolve os campos fora de ordem: o horário de início vem logo antes do horário fim
+  const iInicio = metaRegistro.findIndex(([k]) => k === 'horario_inicio')
+  if (iInicio >= 0 && metaRegistro.some(([k]) => k === 'horario_fim')) {
+    const [inicio] = metaRegistro.splice(iInicio, 1)
+    metaRegistro.splice(metaRegistro.findIndex(([k]) => k === 'horario_fim'), 0, inicio)
+  }
   const locais = [['Abertura', r.metadata_registro?.localizacao_inicio], ['Fim', r.metadata_registro?.localizacao_fim]]
     .map(([rotulo, texto]) => ({ rotulo, ponto: lerLocal(texto) }))
   const distancia = locais.every(l => l.ponto) ? distanciaMetros(locais[0].ponto, locais[1].ponto) : null
