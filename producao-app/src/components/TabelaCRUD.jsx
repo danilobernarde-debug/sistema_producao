@@ -93,6 +93,10 @@ export default function TabelaCRUD({
           }))
         })
     })
+    // Opções vindas de função do banco (já no formato { valor, label })
+    colunas.filter(c => c.opcoesRpc).forEach(c => {
+      supabase.rpc(c.opcoesRpc).then(({ data }) => setOpcoesSelect(prev => ({ ...prev, [c.nome]: data || [] })))
+    })
     // Opções fixas
     colunas.filter(c => c.tipo === 'select' && c.opcoes).forEach(c => {
       setOpcoesSelect(prev => ({ ...prev, [c.nome]: c.opcoes }))
@@ -609,9 +613,36 @@ function SelectPesquisavel({ opcoes, valor, onChange, erro, placeholderVazio = '
   const labelAtual = fixaAtiva ? opcaoFixa.label : (lista.find(o => String(o.valor) === String(valor))?.label ?? '')
   const filtradas  = lista.filter(o => o.label.toLowerCase().includes(busca.toLowerCase()))
 
+  // Lista em position: fixed pra não ser cortada pelo overflow do modal.
+  // Abre pra cima quando falta espaço abaixo do campo.
+  const inputRef = useRef(null)
+  const [pos, setPos] = useState(null)
+  useEffect(() => {
+    if (!aberto) return
+    function posicionar() {
+      const r = inputRef.current.getBoundingClientRect()
+      const abaixo = window.innerHeight - r.bottom - 10
+      const acima  = r.top - 10
+      const paraCima = abaixo < 220 && acima > abaixo
+      setPos({
+        left: r.left, width: r.width,
+        maxHeight: Math.min(360, paraCima ? acima : abaixo),
+        ...(paraCima ? { bottom: window.innerHeight - r.top + 2 } : { top: r.bottom + 2 }),
+      })
+    }
+    posicionar()
+    window.addEventListener('resize', posicionar)
+    window.addEventListener('scroll', posicionar, true)
+    return () => {
+      window.removeEventListener('resize', posicionar)
+      window.removeEventListener('scroll', posicionar, true)
+    }
+  }, [aberto])
+
   return (
     <div style={{ position: 'relative' }}>
       <input
+        ref={inputRef}
         className={`campo-input${erro ? ' erro' : ''}`}
         value={aberto ? busca : labelAtual}
         placeholder={aberto ? 'Pesquisar...' : placeholderVazio}
@@ -619,12 +650,12 @@ function SelectPesquisavel({ opcoes, valor, onChange, erro, placeholderVazio = '
         onFocus={() => { setBusca(''); setAberto(true) }}
         onBlur={() => setTimeout(() => setAberto(false), 150)}
       />
-      {aberto && (
+      {aberto && pos && (
         <div style={{
-          position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,
+          position: 'fixed', ...pos,
           background: 'white', border: '1px solid #d1d5db', borderRadius: 6,
           boxShadow: '0 4px 12px rgba(0,0,0,0.12)', zIndex: 500,
-          maxHeight: 220, overflowY: 'auto',
+          overflowY: 'auto',
         }}>
           {opcaoFixa ? (
             <div
