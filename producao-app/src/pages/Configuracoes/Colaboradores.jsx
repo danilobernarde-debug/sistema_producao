@@ -11,7 +11,7 @@ const COLUNAS = [
     ajuda: 'Número de matrícula único do colaborador na empresa' },
   { nome: 'nome',           label: 'Nome',             tipo: 'texto',   somenteLeitura: true,
     ajuda: 'Nome completo do colaborador' },
-  { nome: 'equipe_id',      label: 'Equipe',           tipo: 'select',  tabela_ref: 'd_equipes', coluna_valor: 'id', coluna_label: 'sistema_producao', pesquisavel: true,
+  { nome: 'equipe_id',      label: 'Equipe',           tipo: 'select',  tabela_ref: 'd_equipes', coluna_valor: 'id', coluna_label: 'equipe', pesquisavel: true,
     ajuda: 'Equipe padrão do colaborador (pode ser alterada no registro de produção)' },
   { nome: 'cargo_id',       label: 'Cargo',            tipo: 'select',  somenteLeitura: true,  tabela_ref: 'd_colaboradores_funcao', coluna_valor: 'id', coluna_label: 'cargo',
     ajuda: 'Cargo/função do colaborador' },

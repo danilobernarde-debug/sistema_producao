@@ -211,7 +211,7 @@ export default function ListaRegistros() {
   useEffect(() => {
     supabase.from('d_contratos').select('id, descricao, logica_contrato').order('descricao').then(({ data }) => setContratos(data || []))
     supabase.from('d_tipo_equipe').select('id, descricao').then(({ data }) => setTiposEquipe(data || []))
-    supabase.from('d_equipes').select('id, equipe, sistema_producao, contrato_id').order('equipe').then(({ data }) => setEquipes(data || []))
+    supabase.from('d_equipes').select('id, equipe, contrato_id').order('equipe').then(({ data }) => setEquipes(data || []))
     supabase.from('d_colaboradores').select('id, matricula_nome').not('id', 'is', null).order('matricula_nome')
       .then(({ data }) => setEncarregados((data || []).map(e => ({ valor: e.id, label: e.matricula_nome }))))
   }, [])
@@ -230,9 +230,9 @@ export default function ListaRegistros() {
     descricao_equipe: (() => {
       const contrato = contratos.find(c => String(c.id) === String(r.contrato_id))
       if (contrato?.logica_contrato) {
-        return [...(equipeColabMap[r.id] || [])].map(eid => equipes.find(e => String(e.id) === String(eid))?.sistema_producao).filter(Boolean).join(', ') || null
+        return [...(equipeColabMap[r.id] || [])].map(eid => equipes.find(e => String(e.id) === String(eid))?.equipe).filter(Boolean).join(', ') || null
       }
-      return equipes.find(e => String(e.id) === String(r.equipe_id))?.sistema_producao || null
+      return equipes.find(e => String(e.id) === String(r.equipe_id))?.equipe || null
     })(),
     _encarregado_nome: encMap[r.encarregado_id] || null,
     _criado_por_nome: criadoPorMap[r.criado_por_id] || null,

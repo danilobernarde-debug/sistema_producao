@@ -265,7 +265,7 @@ export default function RelatorioEquipes() {
       .then(({ data }) => setContratos(data || []))
     supabase.from('d_tipo_equipe').select('id, descricao').order('descricao')
       .then(({ data }) => setTiposEquipe(data || []))
-    supabase.from('d_equipes').select('id, sistema_producao').order('sistema_producao')
+    supabase.from('d_equipes').select('id, equipe').order('equipe')
       .then(({ data }) => setEquipes(data || []))
   }, [])
 
@@ -307,7 +307,7 @@ setRegistros(resReg.data || [])
 
     // equipe name por registro_id: prioritiza a view, fallback direto em d_equipes
     const equipeById = {}
-    equipes.forEach(e => { equipeById[e.id] = e.sistema_producao })
+    equipes.forEach(e => { equipeById[e.id] = e.equipe })
 
     const equipeByReg = {}
     viewRows.forEach(v => {

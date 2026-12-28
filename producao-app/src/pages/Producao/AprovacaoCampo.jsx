@@ -156,7 +156,7 @@ export default function AprovacaoCampo() {
       ids.length ? supabase.from('campo_registro_fotos').select('registro_id').in('registro_id', ids) : vazio,
       supabase.from('d_contratos').select('id, descricao, logica_contrato'),
       supabase.from('d_tipo_equipe').select('id, descricao'),
-      supabase.from('d_equipes').select('id, equipe, sistema_producao'),
+      supabase.from('d_equipes').select('id, equipe'),
       un(lista.map(r => r.encarregado_id)).length
         ? supabase.from('d_colaboradores').select('id, matricula_nome').in('id', un(lista.map(r => r.encarregado_id)))
         : vazio,
@@ -186,7 +186,7 @@ export default function AprovacaoCampo() {
         _contrato: mContr[r.contrato_id]?.descricao || `#${r.contrato_id}`,
         _logica: !!mContr[r.contrato_id]?.logica_contrato,
         _tipo: mTipo[r.tipo_equipe_id]?.descricao || `#${r.tipo_equipe_id}`,
-        _equipe: eq ? (eq.sistema_producao || eq.equipe) : null,
+        _equipe: eq ? eq.equipe : null,
         _encarregado: mEnc[r.encarregado_id]?.matricula_nome || null,
         _enviado_por: mUser[r.criado_por_id]?.nome || null,
         _qtd_ativ: itens.length,
@@ -363,12 +363,12 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
       const [dAtv, dCol, dEq] = await Promise.all([
         idsAtv.length ? supabase.from('d_atividades').select('id, codigo_op, descricao, unidade').in('id', idsAtv) : { data: [] },
         idsCol.length ? supabase.from('d_colaboradores').select('id, matricula_nome').in('id', idsCol) : { data: [] },
-        idsEq.length ? supabase.from('d_equipes').select('id, equipe, sistema_producao').in('id', idsEq) : { data: [] },
+        idsEq.length ? supabase.from('d_equipes').select('id, equipe').in('id', idsEq) : { data: [] },
       ])
       if (!vivo) return
       const mAtv = Object.fromEntries((dAtv.data || []).map(a => [a.id, a]))
       const mCol = Object.fromEntries((dCol.data || []).map(c => [c.id, c.matricula_nome]))
-      const mEq = Object.fromEntries((dEq.data || []).map(e => [e.id, e.sistema_producao || e.equipe]))
+      const mEq = Object.fromEntries((dEq.data || []).map(e => [e.id, e.equipe]))
 
       setAtividades((ativ.data || []).map(a => ({ ...a, _atv: mAtv[a.atividade_id], _valor: valorAtividade(a) })))
       setColaboradores((colab.data || []).map(c => ({
