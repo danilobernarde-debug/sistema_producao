@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'b30ecc7',
+    data: '2026-12-28',
+    resumo: 'Aprovação do campo: botão Atualizar em andamento',
+    itens: [
+      'A aba "Em andamento" ganhou o botão Atualizar, que também reinicia a atualização automática quando pausada',
+    ],
+  },
+  {
     versao: '0477cb0',
     data: '2026-12-27',
     resumo: 'Equipes ligadas ao UAU',
