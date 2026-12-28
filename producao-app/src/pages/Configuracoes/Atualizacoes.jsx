@@ -4,6 +4,16 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '0477cb0',
+    data: '2026-12-27',
+    resumo: 'Equipes ligadas ao UAU',
+    itens: [
+      'No cadastro de equipes, "Sistema UAU" passa a ser escolhido na lista de equipes do UAU (a mesma que o Frotas atualiza)',
+      'O vínculo é pelo código da equipe no UAU; o nome acompanha se for alterado lá',
+      'Corrigida a lista suspensa com pesquisa que ficava cortada na janela de edição',
+    ],
+  },
+  {
     versao: 'c05c8ac',
     data: '2026-12-27',
     resumo: 'Aprovação do campo: limite na atualização automática',
