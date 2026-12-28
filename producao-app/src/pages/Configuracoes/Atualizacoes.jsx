@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '9f68720',
+    data: '2026-12-28',
+    resumo: 'Cadastro de equipes com um nome só',
+    itens: [
+      'As equipes passam a ter um único "Nome da Equipe", já com o encarregado, igual no lançamento e nos relatórios',
+      'O campo "Sistema Produção" saiu do cadastro; o vínculo com o UAU continua em "Sistema UAU"',
+    ],
+  },
+  {
     versao: 'b30ecc7',
     data: '2026-12-28',
     resumo: 'Aprovação do campo: botão Atualizar em andamento',
