@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '4bcd745',
+    data: '2026-12-28',
+    resumo: 'Aprovação do campo: ordem dos horários',
+    itens: [
+      'No detalhe do registro, o horário de início aparece antes do horário fim',
+    ],
+  },
+  {
     versao: '9f68720',
     data: '2026-12-28',
     resumo: 'Cadastro de equipes com um nome só',
