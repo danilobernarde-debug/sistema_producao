@@ -51,3 +51,16 @@ Toda mudança relevante publicada em produção deve ganhar uma entrada em
 `producao-app/src/pages/Configuracoes/Atualizacoes.jsx` (array `VERSOES`):
 hash do commit, data e resumo em tópicos do que mudou. A tela fica em
 Configurações → Atualizações, visível só para `danilo@dbmachado.com`.
+
+## Fotos do app de campo (app_campo) e anexos
+- O app de campo envia as fotos para o bucket `campo-fotos` (Supabase). Na aprovação
+  (`AprovacaoCampo.jsx`), o navegador chama `api/anexos-upload?campofoto=` uma vez por foto, que copia
+  para o SharePoint e grava em `f_prod_arquivos` com nome `campo_<8 primeiros do id da foto>`.
+  A foto **não** é apagada do Supabase.
+- Se a cópia falhar, o registro continua aprovado; o botão "Copiar fotos de novo" (aba Aprovados)
+  repete só as que faltam (635110a).
+- 29/12/2026, **em aberto**: os anexos respondiam "Não autorizado" (registro 24668, 3 fotos não
+  copiadas). A mensagem agora traz a etapa entre parênteses: use-a para achar a causa. A Vercel já
+  tem `SUPABASE_URL` apontando para `supabase.dbmachado.com`.
+- Ainda não feito (só conversado): copiar também as fotos de registros rejeitados e apagar do Supabase
+  apenas depois que a cópia no SharePoint estiver confirmada; se falhar, não apagar.

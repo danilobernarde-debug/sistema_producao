@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '635110a',
+    data: '2026-12-29',
+    resumo: 'Aprovação do campo: botão para copiar de novo as fotos que não chegaram ao SharePoint',
+    itens: [
+      'Produção → Aprovação do campo → Aprovados: quando alguma foto do registro não está nos anexos do lançamento, aparece "Copiar fotos de novo" no bloco de fotos. Não duplica as já copiadas',
+      'Anexos: a mensagem "Não autorizado" passou a dizer em que etapa o login foi recusado (causa ainda em investigação)',
+    ],
+  },
+  {
     versao: '4bcd745',
     data: '2026-12-28',
     resumo: 'Aprovação do campo: ordem dos horários',
