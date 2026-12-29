@@ -56,7 +56,7 @@ Configurações → Atualizações, visível só para `danilo@dbmachado.com`.
 - O app de campo envia as fotos para o bucket `campo-fotos` (Supabase). Na aprovação
   (`AprovacaoCampo.jsx`), o navegador chama `api/anexos-upload?campofoto=` uma vez por foto, que copia
   para o SharePoint e grava em `f_prod_arquivos` com nome `campo_<8 primeiros do id da foto>`.
-  A foto **não** é apagada do Supabase.
+  Depois de conferida no SharePoint, a foto é apagada do bucket (o caminho fica em `campo_registro_fotos.sharepoint_path`).
 - Se a cópia falhar, o registro continua aprovado; o botão "Copiar fotos de novo" (aba Aprovados)
   repete só as que faltam (635110a).
 - 29/12/2026: os anexos responderam "Não autorizado" (registro 24668, 3 fotos não copiadas). Depois
