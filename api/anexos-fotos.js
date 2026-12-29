@@ -43,19 +43,19 @@ async function obterTokenGraph() {
   return tokenGraph.token
 }
 
-// login válido + usuário ativo; devolve { token } ou null
+// login válido + usuário ativo; devolve { falha: 'etapa' } se recusar; senão { token } ou null
 async function usuarioAutorizado(req) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-  if (!token) return null
+  if (!token) return { falha: 'sem token' }
   const u = await fetch(`${PRODUCAO_URL}/auth/v1/user`, { headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${token}` } })
-  if (!u.ok) return null
+  if (!u.ok) return { falha: `login ${u.status}` }
   const { id } = await u.json()
   const p = await fetch(`${PRODUCAO_URL}/rest/v1/d_auth_user?select=ativo&uuid=eq.${id}`, {
     headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${token}` },
   })
-  if (!p.ok) return null
+  if (!p.ok) return { falha: `cadastro ${p.status}` }
   const linhas = await p.json()
-  return linhas.length === 1 && linhas[0].ativo !== false ? { token } : null
+  return linhas.length === 1 && linhas[0].ativo !== false ? { token } : { falha: linhas.length ? 'usuário inativo' : 'sem cadastro' }
 }
 
 // consulta o Supabase com o token do usuário (vale a RLS dele)
@@ -87,7 +87,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ erro: 'Método não permitido' })
   try {
     const usuario = await usuarioAutorizado(req)
-    if (!usuario) return res.status(401).json({ erro: 'Não autorizado' })
+    if (usuario.falha) return res.status(401).json({ erro: `Não autorizado (${usuario.falha})` })
 
     const { registro, arquivos: idsParam } = req.query
     const colunas = 'id,registro_id,name,type,url,path,fullpath,data_cadastro'

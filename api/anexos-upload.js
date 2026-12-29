@@ -62,19 +62,19 @@ async function obterTokenGraph() {
   return tokenGraph.token
 }
 
-// login válido + usuário ativo; devolve { id, token } ou null
+// login válido + usuário ativo; devolve { falha: 'etapa' } se recusar; senão { id, token } ou null
 async function usuarioAutorizado(req) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-  if (!token) return null
+  if (!token) return { falha: 'sem token' }
   const u = await fetch(`${PRODUCAO_URL}/auth/v1/user`, { headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${token}` } })
-  if (!u.ok) return null
+  if (!u.ok) return { falha: `login ${u.status}` }
   const { id } = await u.json()
   const p = await fetch(`${PRODUCAO_URL}/rest/v1/d_auth_user?select=ativo&uuid=eq.${id}`, {
     headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${token}` },
   })
-  if (!p.ok) return null
+  if (!p.ok) return { falha: `cadastro ${p.status}` }
   const linhas = await p.json()
-  return linhas.length === 1 && linhas[0].ativo !== false ? { id, token } : null
+  return linhas.length === 1 && linhas[0].ativo !== false ? { id, token } : { falha: linhas.length ? 'usuário inativo' : 'sem cadastro' }
 }
 
 // consulta o Supabase com o token do usuário (vale a RLS dele); devolve a Response
@@ -200,7 +200,7 @@ module.exports = async function handler(req, res) {
   }
   try {
     const usuario = await usuarioAutorizado(req)
-    if (!usuario) return res.status(401).json({ erro: 'Não autorizado' })
+    if (usuario.falha) return res.status(401).json({ erro: `Não autorizado (${usuario.falha})` })
 
     if (req.method === 'DELETE') {
       if (!/^\d+$/.test(req.query.arquivo || '')) return res.status(400).json({ erro: 'Informe arquivo (número)' })

@@ -389,6 +389,39 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
     return () => { vivo = false }
   }, [r.id])
 
+  // Fotos de um registro aprovado que não chegaram ao SharePoint (a cópia falhou na aprovação).
+  // Cada cópia grava em f_prod_arquivos um nome "campo_<início do id da foto>".
+  const [copiadas, setCopiadas] = useState(null) // null = ainda não conferido
+  const [avisoCopia, setAvisoCopia] = useState('')
+
+  async function conferirCopias() {
+    const { data, error } = await supabase.from('f_prod_arquivos').select('name').eq('registro_id', r.f_prod_registro_id)
+    if (!error) setCopiadas((data || []).map(a => a.name || ''))
+  }
+  useEffect(() => {
+    if (r.status === 'aprovado' && r.f_prod_registro_id) conferirCopias()
+  }, [r.id])
+
+  const faltamCopiar = r.status === 'aprovado' && r.f_prod_registro_id && copiadas
+    ? fotos.filter(f => !copiadas.some(n => n.startsWith(`campo_${f.id.slice(0, 8)}`)))
+    : []
+
+  async function copiarDeNovo() {
+    setSalvando(true); setAvisoCopia('')
+    let falhas = 0
+    let motivoFalha = ''
+    for (let i = 0; i < faltamCopiar.length; i++) {
+      setProgresso(`Copiando fotos para o SharePoint (${i + 1} de ${faltamCopiar.length})...`)
+      try { await copiarFotoCampo(r.f_prod_registro_id, faltamCopiar[i].id) } catch (e) { falhas++; motivoFalha = e.message }
+    }
+    setProgresso('')
+    await conferirCopias()
+    setSalvando(false)
+    setAvisoCopia(falhas
+      ? `${falhas} de ${faltamCopiar.length} foto(s) não foram copiadas: ${motivoFalha}`
+      : `${faltamCopiar.length} foto(s) copiadas para o SharePoint.`)
+  }
+
   const total = atividades.reduce((s, a) => s + (a._valor || 0), 0)
   const semPreco = atividades.filter(a => a._valor === null).length
   const pendente = r.status === 'pendente'
@@ -595,6 +628,16 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
               </Bloco>
 
               <Bloco titulo={`Fotos (${fotos.length})`}>
+                {(faltamCopiar.length > 0 || avisoCopia) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 10, fontSize: 13 }}>
+                    {faltamCopiar.length > 0 && (
+                      <button type="button" className="btn btn-primary" onClick={copiarDeNovo} disabled={salvando}>
+                        Copiar fotos de novo ({faltamCopiar.length})
+                      </button>
+                    )}
+                    <span style={{ color: '#6b7280' }}>{salvando && progresso ? progresso : avisoCopia}</span>
+                  </div>
+                )}
                 {fotos.length === 0 ? (
                   <div style={{ color: '#6b7280', fontSize: 13 }}>Nenhuma foto enviada.</div>
                 ) : (
