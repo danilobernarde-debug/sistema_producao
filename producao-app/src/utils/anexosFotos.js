@@ -197,7 +197,8 @@ export async function enviarTudoAoSharePoint(aoAndar) {
       if (campo?.status === 'rejeitado') {
         await moverFotoRejeitada(foto.id); r.movidas++
       } else if (campo?.f_prod_registro_id && jaAnexadas.has(`${campo.f_prod_registro_id}/${chaveFoto(foto.id)}`)) {
-        r.jaEstavam++
+        // já anexada: a API confere o arquivo no SharePoint e apaga do bucket
+        await copiarFotoCampo(campo.f_prod_registro_id, foto.id); r.jaEstavam++
       } else {
         await chamarUpload(`/api/anexos-upload?copia=${encodeURIComponent(caminhos[i])}`, { method: 'POST' }); r.copiadas++
       }
