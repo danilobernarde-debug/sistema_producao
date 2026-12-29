@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'cc9604e',
+    data: '2026-12-29',
+    resumo: 'Aprovação do campo: fotos dos rejeitados vão para o SharePoint',
+    itens: [
+      'Ao rejeitar, cada foto é copiada para Anexos Produção/<Contrato>/<Equipe>/<data>/Rejeitados e só então apagada do Supabase. O detalhe do registro continua mostrando as fotos',
+      'Nos registros já rejeitados (ou se a cópia falhar), o botão "Mover fotos para o SharePoint" fica no bloco de fotos',
+    ],
+  },
+  {
     versao: '8c4b89a',
     data: '2026-12-29',
     resumo: 'Aprovação do campo: quem enviou e excluir turno parado',

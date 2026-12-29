@@ -62,5 +62,6 @@ Configurações → Atualizações, visível só para `danilo@dbmachado.com`.
 - 29/12/2026: os anexos responderam "Não autorizado" (registro 24668, 3 fotos não copiadas). Depois
   da publicação de 313dfcf voltou a funcionar e as fotos foram copiadas pelo botão. **A causa não foi
   identificada**; se repetir, a etapa entre parênteses na mensagem mostra onde o login foi recusado.
-- Ainda não feito (só conversado): copiar também as fotos de registros rejeitados e apagar do Supabase
-  apenas depois que a cópia no SharePoint estiver confirmada; se falhar, não apagar.
+- Registro **rejeitado**: as fotos vão para o SharePoint (subpasta `Rejeitados`), o caminho fica em
+  `campo_registro_fotos.sharepoint_path` e só então são apagadas do bucket (`api/anexos-upload?rejeitada=`).
+  A tela lê essas fotos por `api/anexos-fotos?campo=`. Se falhar, não apaga.
