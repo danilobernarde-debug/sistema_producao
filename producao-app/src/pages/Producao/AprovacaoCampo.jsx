@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../supabaseClient'
-import { copiarFotoCampo } from '../../utils/anexosFotos'
+import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas } from '../../utils/anexosFotos'
 import useMenuColunas from '../../hooks/useMenuColunas'
 import { filtrarEOrdenar } from '../../utils/filtroColunas'
 import TurnosAbertos from './TurnosAbertos'
@@ -382,8 +382,13 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
         const { data: assinadas } = await supabase.storage.from('campo-fotos').createSignedUrls(caminhos, 3600)
         ;(assinadas || []).forEach(s => { if (s.signedUrl) urls[s.path] = s.signedUrl })
       }
+      // foto de rejeitado sai do Supabase e passa a ser lida do SharePoint
+      const sp = {}
+      if ((ft.data || []).some(f => f.sharepoint_path && !urls[f.storage_path])) {
+        try { (await linksFotosRejeitadas(r.id)).forEach(l => { sp[l.id] = l.url }) } catch { /* aparece como indisponível */ }
+      }
       if (!vivo) return
-      setFotos((ft.data || []).map(f => ({ ...f, _url: urls[f.storage_path] || null })))
+      setFotos((ft.data || []).map(f => ({ ...f, _url: urls[f.storage_path] || sp[f.id] || null, _noSupabase: !!urls[f.storage_path] })))
       setCarregando(false)
     })()
     return () => { vivo = false }
@@ -420,6 +425,31 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
     setAvisoCopia(falhas
       ? `${falhas} de ${faltamCopiar.length} foto(s) não foram copiadas: ${motivoFalha}`
       : `${faltamCopiar.length} foto(s) copiadas para o SharePoint.`)
+  }
+
+  // Fotos de um registro rejeitado que ainda estão no Supabase (rejeitado antes desta regra, ou a cópia falhou)
+  const faltamMover = r.status === 'rejeitado' && !avisoCopia ? fotos.filter(f => f._noSupabase) : []
+
+  // copia para o SharePoint e apaga do Supabase, uma foto por vez
+  async function moverRejeitadas(lista) {
+    let falhas = 0
+    let motivoFalha = ''
+    for (let i = 0; i < lista.length; i++) {
+      setProgresso(`Movendo fotos para o SharePoint (${i + 1} de ${lista.length})...`)
+      try { await moverFotoRejeitada(lista[i].id) } catch (e) { falhas++; motivoFalha = e.message }
+    }
+    setProgresso('')
+    return { falhas, motivoFalha }
+  }
+
+  async function moverDeNovo() {
+    setSalvando(true)
+    const lista = faltamMover
+    const { falhas, motivoFalha } = await moverRejeitadas(lista)
+    setSalvando(false)
+    setAvisoCopia(falhas
+      ? `${falhas} de ${lista.length} foto(s) não foram movidas: ${motivoFalha}. Feche e abra o registro para tentar de novo.`
+      : `${lista.length} foto(s) movidas para o SharePoint.`)
   }
 
   const total = atividades.reduce((s, a) => s + (a._valor || 0), 0)
@@ -462,9 +492,12 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
     if (!motivo.trim()) { setErro('Informe o motivo da rejeição.'); return }
     setSalvando(true); setErro('')
     const { error } = await supabase.rpc('fn_prod_rejeitar_registro_campo', { p_id: r.id, p_motivo: motivo })
+    if (error) { setSalvando(false); setErro(mensagemErro(error)); return }
+    // a rejeição já valeu; falha nas fotos só avisa (elas ficam no Supabase até dar certo)
+    const { falhas } = await moverRejeitadas(fotos)
     setSalvando(false)
-    if (error) { setErro(mensagemErro(error)); return }
-    onConcluir('Registro rejeitado. O encarregado verá o motivo no app.')
+    const aviso = falhas > 0 ? ` Atenção: ${falhas} de ${fotos.length} foto(s) não foram movidas para o SharePoint; abra o registro em Rejeitados para tentar de novo.` : ''
+    onConcluir(`Registro rejeitado. O encarregado verá o motivo no app.${aviso}`)
   }
 
   return (
@@ -628,11 +661,16 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
               </Bloco>
 
               <Bloco titulo={`Fotos (${fotos.length})`}>
-                {(faltamCopiar.length > 0 || avisoCopia) && (
+                {(faltamCopiar.length > 0 || faltamMover.length > 0 || avisoCopia) && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 10, fontSize: 13 }}>
                     {faltamCopiar.length > 0 && (
                       <button type="button" className="btn btn-primary" onClick={copiarDeNovo} disabled={salvando}>
                         Copiar fotos de novo ({faltamCopiar.length})
+                      </button>
+                    )}
+                    {faltamMover.length > 0 && (
+                      <button type="button" className="btn btn-primary" onClick={moverDeNovo} disabled={salvando}>
+                        Mover fotos para o SharePoint ({faltamMover.length})
                       </button>
                     )}
                     <span style={{ color: '#6b7280' }}>{salvando && progresso ? progresso : avisoCopia}</span>
@@ -699,7 +737,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
                   <button className="btn btn-secundario" disabled={salvando} onClick={() => { setModo('ver'); setErro('') }}>Voltar</button>
                   <button className="btn btn-perigo" disabled={salvando} onClick={rejeitar}>
-                    {salvando ? 'Rejeitando...' : 'Confirmar rejeição'}
+                    {salvando ? (progresso || 'Rejeitando...') : 'Confirmar rejeição'}
                   </button>
                 </div>
               </div>

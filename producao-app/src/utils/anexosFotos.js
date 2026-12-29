@@ -142,6 +142,16 @@ export function copiarFotoCampo(registroId, fotoId) {
   return chamarUpload(`/api/anexos-upload?registro=${registroId}&campofoto=${fotoId}`, { method: 'POST' })
 }
 
+// Registro de campo rejeitado: move a foto de campo-fotos (Supabase) para o SharePoint.
+export function moverFotoRejeitada(fotoId) {
+  return chamarUpload(`/api/anexos-upload?rejeitada=${fotoId}`, { method: 'POST' })
+}
+
+// links de leitura das fotos rejeitadas que já estão no SharePoint: [{ id, url }]
+export function linksFotosRejeitadas(registroCampoId) {
+  return chamarApi(`/api/anexos-fotos?campo=${registroCampoId}`)
+}
+
 // apaga o anexo (arquivo no SharePoint + linha em f_prod_arquivos)
 export function excluirAnexo(arquivoId) {
   return chamarUpload(`/api/anexos-upload?arquivo=${arquivoId}`, { method: 'DELETE' })

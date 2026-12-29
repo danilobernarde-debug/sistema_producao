@@ -12,6 +12,8 @@
 //            confere o arquivo enviado em partes e grava a linha em f_prod_arquivos
 //   POST   /api/anexos-upload?registro=<id do f_prod_registro>&campofoto=<uuid de campo_registro_fotos>
 //            ao aprovar um registro do app de campo: copia a foto do bucket campo-fotos para o SharePoint
+//   POST   /api/anexos-upload?rejeitada=<uuid de campo_registro_fotos>
+//            foto de registro rejeitado: copia para o SharePoint (subpasta Rejeitados) e apaga do Supabase
 //   DELETE /api/anexos-upload?arquivo=<id de f_prod_arquivos>              apaga do SharePoint e da tabela
 //
 // Variáveis da Vercel: MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET (obrigatórias)
@@ -126,21 +128,25 @@ function conteudoConfere(tipo, b) {
   return true
 }
 
-// registro visível ao usuário (RLS) e a pasta dele no SharePoint
-async function contextoRegistro(usuario, registroId) {
-  const [reg] = await supaJson(usuario, `f_prod_registro?select=id,data_producao,contrato_id,equipe_id&id=eq.${registroId}`)
-  if (!reg) return null
+// pasta <raiz>/<Contrato>/<Equipe>/<AAAA-MM-DD> de um lançamento ou registro de campo
+async function pastaDoRegistro(usuario, reg) {
   const [contrato, equipe] = await Promise.all([
     supaJson(usuario, `d_contratos?select=descricao&id=eq.${reg.contrato_id}`),
     reg.equipe_id ? supaJson(usuario, `d_equipes?select=equipe&id=eq.${reg.equipe_id}`) : [],
   ])
-  const pasta = [
+  return [
     limpar(PASTA_RAIZ, 'Anexos'),
     limpar(contrato[0]?.descricao, `Contrato ${reg.contrato_id}`),
     limpar(equipe[0]?.equipe, 'Sem equipe'),
     reg.data_producao, // AAAA-MM-DD
   ]
-  return { reg, pasta }
+}
+
+// registro visível ao usuário (RLS) e a pasta dele no SharePoint
+async function contextoRegistro(usuario, registroId) {
+  const [reg] = await supaJson(usuario, `f_prod_registro?select=id,data_producao,contrato_id,equipe_id&id=eq.${registroId}`)
+  if (!reg) return null
+  return { reg, pasta: await pastaDoRegistro(usuario, reg) }
 }
 
 const baseDrive = () => `https://graph.microsoft.com/v1.0/sites/${SITE_HOST}${SITE_PATH ? ':' + SITE_PATH + ':' : ''}/drive/root:`
@@ -162,6 +168,58 @@ async function gravarLinha(usuario, regId, caminhoSp, nome, tamanho, tipo, modif
   })
   if (!ins.ok) console.error('anexos-upload insert:', ins.status, (await ins.text()).slice(0, 300))
   return ins.ok
+}
+
+// Foto de registro rejeitado: copia para o SharePoint e só apaga do Supabase depois de conferir o
+// tamanho no SharePoint e gravar o caminho em campo_registro_fotos. Pode ser repetida sem duplicar.
+async function moverRejeitada(usuario, fotoId, res) {
+  const [foto] = await supaJson(usuario, `campo_registro_fotos?select=id,registro_id,storage_path,sharepoint_path&id=eq.${fotoId}`)
+  if (!foto) return res.status(404).json({ erro: 'Foto não encontrada' })
+  const [campo] = await supaJson(usuario, `campo_registros_producao?select=id,status,data_producao,contrato_id,equipe_id&id=eq.${foto.registro_id}`)
+  if (!campo || campo.status !== 'rejeitado') return res.status(400).json({ erro: 'O registro desta foto não está rejeitado' })
+
+  const objeto = `${PRODUCAO_URL}/storage/v1/object/campo-fotos/${foto.storage_path.split('/').map(encodeURIComponent).join('/')}`
+  const auth = { apikey: PRODUCAO_ANON, Authorization: `Bearer ${usuario.token}` }
+  const dl = await fetch(objeto, { headers: auth })
+  if (!dl.ok) {
+    if (foto.sharepoint_path) return res.status(200).json({ jaMovida: true })
+    console.error('anexos-upload rejeitada download:', dl.status, foto.storage_path)
+    return res.status(502).json({ erro: 'Foto do app de campo não encontrada no armazenamento' })
+  }
+  const buf = Buffer.from(await dl.arrayBuffer())
+  if (!buf.length || buf.length > LIMITE_ARQUIVO) return res.status(413).json({ erro: 'Foto vazia ou grande demais' })
+  const ext = (foto.storage_path.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1]?.toLowerCase() || 'jpg'
+  let tipo = mimeValido((dl.headers.get('content-type') || '').split(';')[0].trim())
+  if (tipo === 'application/octet-stream' && /^jpe?g$/.test(ext)) tipo = 'image/jpeg'
+
+  const pasta = [...await pastaDoRegistro(usuario, campo), 'Rejeitados']
+  const token = await obterTokenGraph()
+  // nome fixo pela foto + replace: repetir a chamada regrava o mesmo arquivo
+  const up = await fetch(`${baseDrive()}/${codificar([...pasta, `campo_${foto.id}.${ext}`])}:/content?@microsoft.graph.conflictBehavior=replace`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': tipo }, body: buf,
+  })
+  if (!up.ok) {
+    console.error('anexos-upload rejeitada graph:', up.status, (await up.text()).slice(0, 300))
+    return res.status(502).json({ erro: 'Falha ao gravar no SharePoint' })
+  }
+  const item = await up.json()
+  if (item.size !== buf.length) return res.status(502).json({ erro: 'A cópia no SharePoint ficou incompleta' })
+
+  const marca = await supa(usuario, `campo_registro_fotos?id=eq.${foto.id}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ sharepoint_path: `${pasta.join('/')}/${item.name}` }),
+  })
+  if (!marca.ok || !(await marca.json()).length) {
+    console.error('anexos-upload rejeitada marca:', marca.status)
+    return res.status(500).json({ erro: 'Foto copiada, mas não foi possível registrar; nada foi apagado' })
+  }
+  const del = await fetch(objeto, { method: 'DELETE', headers: auth })
+  if (!del.ok) {
+    console.error('anexos-upload rejeitada delete:', del.status, foto.storage_path)
+    return res.status(502).json({ erro: 'Foto copiada, mas não foi apagada do Supabase' })
+  }
+  return res.status(200).json({ ok: true })
 }
 
 async function excluir(usuario, arquivoId, res) {
@@ -205,6 +263,11 @@ module.exports = async function handler(req, res) {
     if (req.method === 'DELETE') {
       if (!/^\d+$/.test(req.query.arquivo || '')) return res.status(400).json({ erro: 'Informe arquivo (número)' })
       return await excluir(usuario, req.query.arquivo, res)
+    }
+
+    if (req.query.rejeitada) {
+      if (!/^[0-9a-f-]{36}$/i.test(req.query.rejeitada)) return res.status(400).json({ erro: 'Foto inválida' })
+      return await moverRejeitada(usuario, req.query.rejeitada, res)
     }
 
     const registroId = req.query.registro

@@ -3,6 +3,8 @@
 //   GET /api/anexos-fotos?registro=<id>          -> anexos de um lançamento
 //   GET /api/anexos-fotos?arquivos=<id,id,...>   -> anexos pelo id em f_prod_arquivos (até 60)
 //   resposta: [{ id, nome, tipo, url, link, quando }]
+//   GET /api/anexos-fotos?campo=<uuid de campo_registros_producao>  -> [{ id, url }] das fotos de um
+//            registro rejeitado que já foram movidas para o SharePoint
 //
 // Anexos do SharePoint (fullpath 'sharepoint/...') recebem em "url" um link temporário de leitura
 // (@microsoft.graph.downloadUrl, vale ~1 h), que abre direto numa <img> sem login.
@@ -18,6 +20,7 @@ const { MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET } = process.env
 const SITE_HOST = process.env.MS_SITE_HOST || 'redeforteconstrutora.sharepoint.com'
 const SITE_PATH = (process.env.MS_SITE_PATH || '').replace(/\/+$/, '')
 const MAX_IDS = 60
+const PASTA_RAIZ = process.env.MS_PASTA_RAIZ || 'Anexos Produção'
 
 let tokenGraph = null // { token, expira }
 
@@ -89,7 +92,21 @@ module.exports = async function handler(req, res) {
     const usuario = await usuarioAutorizado(req)
     if (usuario.falha) return res.status(401).json({ erro: `Não autorizado (${usuario.falha})` })
 
-    const { registro, arquivos: idsParam } = req.query
+    const { registro, arquivos: idsParam, campo } = req.query
+    if (campo !== undefined) {
+      if (!/^[0-9a-f-]{36}$/i.test(campo)) return res.status(400).json({ erro: 'Registro inválido' })
+      const fotos = await supa(usuario, `campo_registro_fotos?select=id,sharepoint_path&registro_id=eq.${campo}&sharepoint_path=not.is.null`)
+      // a coluna é gravável pelo usuário: só vale o caminho no formato que a própria API grava
+      const validas = fotos.filter(f => {
+        const partes = f.sharepoint_path.split('/')
+        return partes[0] === PASTA_RAIZ && !partes.includes('..') && partes.at(-2) === 'Rejeitados'
+          && partes.at(-1).startsWith(`campo_${f.id}.`)
+      })
+      const graph = validas.length ? await obterTokenGraph() : null
+      return res.status(200).json(await Promise.all(validas.map(async f => (
+        { id: f.id, url: await linkTemporario(graph, f.sharepoint_path).catch(() => null) }
+      ))))
+    }
     const colunas = 'id,registro_id,name,type,url,path,fullpath,data_cadastro'
     let arquivos
     if (registro !== undefined) {
