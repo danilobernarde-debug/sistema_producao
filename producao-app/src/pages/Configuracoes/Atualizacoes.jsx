@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '8c4b89a',
+    data: '2026-12-29',
+    resumo: 'Aprovação do campo: quem enviou e excluir turno parado',
+    itens: [
+      'A aba "Em andamento" mostra a coluna "Enviado por"',
+      'Turnos abertos há mais de 24 horas podem ser excluídos da lista. Não mexe no celular: se ele ainda tiver o turno e conectar, o turno volta a aparecer',
+    ],
+  },
+  {
     versao: '635110a',
     data: '2026-12-29',
     resumo: 'Aprovação do campo: botão para copiar de novo as fotos que não chegaram ao SharePoint',
