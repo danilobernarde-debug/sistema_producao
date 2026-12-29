@@ -257,7 +257,9 @@ async function migrarAntigo(usuario, arquivoId, res) {
     return res.status(502).json({ erro: 'Falha ao gravar no SharePoint' })
   }
   const item = await up.json()
-  if (item.size !== buf.length) return res.status(502).json({ erro: 'A cópia no SharePoint ficou incompleta' })
+  // o SharePoint grava propriedades dentro de arquivos do Office, que ficam um pouco maiores que o original
+  const office = /\.(docx?|xlsx?|xlsm|pptx?)$/i.test(nome)
+  if (office ? item.size < buf.length : item.size !== buf.length) return res.status(502).json({ erro: 'A cópia no SharePoint ficou incompleta' })
 
   const caminho = `${ctx.pasta.join('/')}/${item.name}`
   const marca = await supa(usuario, `f_prod_arquivos?id=eq.${a.id}`, {
