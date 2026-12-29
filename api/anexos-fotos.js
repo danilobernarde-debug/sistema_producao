@@ -4,7 +4,7 @@
 //   GET /api/anexos-fotos?arquivos=<id,id,...>   -> anexos pelo id em f_prod_arquivos (até 60)
 //   resposta: [{ id, nome, tipo, url, link, quando }]
 //   GET /api/anexos-fotos?campo=<uuid de campo_registros_producao>  -> [{ id, url }] das fotos de um
-//            registro rejeitado que já foram movidas para o SharePoint
+//            registro de campo (aprovado ou rejeitado) que já foram movidas para o SharePoint
 //
 // Anexos do SharePoint (fullpath 'sharepoint/...') recebem em "url" um link temporário de leitura
 // (@microsoft.graph.downloadUrl, vale ~1 h), que abre direto numa <img> sem login.
@@ -99,8 +99,8 @@ module.exports = async function handler(req, res) {
       // a coluna é gravável pelo usuário: só vale o caminho no formato que a própria API grava
       const validas = fotos.filter(f => {
         const partes = f.sharepoint_path.split('/')
-        return partes[0] === PASTA_RAIZ && !partes.includes('..') && partes.at(-2) === 'Rejeitados'
-          && partes.at(-1).startsWith(`campo_${f.id}.`)
+        return partes[0] === PASTA_RAIZ && !partes.includes('..')
+          && partes.at(-1).startsWith(`campo_${f.id.slice(0, 8)}`)
       })
       const graph = validas.length ? await obterTokenGraph() : null
       return res.status(200).json(await Promise.all(validas.map(async f => (

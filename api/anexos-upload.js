@@ -226,6 +226,23 @@ async function moverRejeitada(usuario, fotoId, res) {
   return res.status(200).json({ ok: true })
 }
 
+// Foto de registro aprovado já anexada ao lançamento: confere o arquivo no SharePoint, guarda o caminho
+// na linha da foto e só então apaga do bucket. Se algo falhar, a foto continua no Supabase.
+async function soltarDoBucket(usuario, foto, caminhoSp, token) {
+  const g = await fetch(`${baseDrive()}/${codificar(caminhoSp.split('/'))}`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!g.ok || !(await g.json()).size) return false
+  const marca = await supa(usuario, `campo_registro_fotos?id=eq.${foto.id}`, {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ sharepoint_path: caminhoSp }),
+  })
+  if (!marca.ok || !(await marca.json()).length) return false
+  const del = await fetch(`${PRODUCAO_URL}/storage/v1/object/campo-fotos/${codificar(foto.storage_path.split('/'))}`, {
+    method: 'DELETE', headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${usuario.token}` },
+  })
+  // 400/404 = já não estava no bucket
+  if (!del.ok && del.status !== 400 && del.status !== 404) console.error('anexos-upload soltar:', del.status, foto.storage_path)
+  return true
+}
+
 async function ehSuperAdmin(usuario) {
   const [eu] = await supaJson(usuario, `d_auth_user?select=d_auth_roles(name)&uuid=eq.${usuario.id}`)
   return eu?.d_auth_roles?.name === 'Super Admin'
@@ -392,7 +409,7 @@ module.exports = async function handler(req, res) {
     // está aprovado e aponta para este lançamento. Repetir a chamada não duplica (nome fixo por foto).
     if (req.query.campofoto) {
       if (!/^[0-9a-f-]{36}$/i.test(req.query.campofoto)) return res.status(400).json({ erro: 'Foto inválida' })
-      const [foto] = await supaJson(usuario, `campo_registro_fotos?select=id,registro_id,storage_path&id=eq.${req.query.campofoto}`)
+      const [foto] = await supaJson(usuario, `campo_registro_fotos?select=id,registro_id,storage_path,sharepoint_path&id=eq.${req.query.campofoto}`)
       if (!foto) return res.status(404).json({ erro: 'Foto não encontrada' })
       const [campo] = await supaJson(usuario, `campo_registros_producao?select=id,status,f_prod_registro_id&id=eq.${foto.registro_id}`)
       if (!campo || campo.status !== 'aprovado' || String(campo.f_prod_registro_id) !== String(reg.id)) {
@@ -400,13 +417,26 @@ module.exports = async function handler(req, res) {
       }
       const extFoto = (foto.storage_path.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1]?.toLowerCase() || 'jpg'
       const nomeFoto = `campo_${foto.id.slice(0, 8)}.${extFoto}`
-      const jaTem = await supaJson(usuario, `f_prod_arquivos?select=id&registro_id=eq.${reg.id}&name=eq.${encodeURIComponent(nomeFoto)}`)
-      if (jaTem.length) return res.status(200).json({ nome: nomeFoto, jaEnviada: true })
+      const jaTem = await supaJson(usuario, `f_prod_arquivos?select=id,path,fullpath&registro_id=eq.${reg.id}&name=eq.${encodeURIComponent(nomeFoto)}`)
+      if (jaTem.length) {
+        if ((jaTem[0].fullpath || '').startsWith('sharepoint/')) await soltarDoBucket(usuario, foto, jaTem[0].path, token)
+        return res.status(200).json({ nome: nomeFoto, jaEnviada: true })
+      }
 
       const dl = await fetch(`${PRODUCAO_URL}/storage/v1/object/campo-fotos/${foto.storage_path.split('/').map(encodeURIComponent).join('/')}`, {
         headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${usuario.token}` },
       })
       if (!dl.ok) {
+        // já saiu do bucket (lançamento excluído e aprovado de novo): religa o arquivo que está no SharePoint
+        const antes = String(foto.sharepoint_path || '').split('/')
+        if (antes[0] === limpar(PASTA_RAIZ, 'Anexos') && !antes.includes('..') && antes.at(-1).startsWith('campo_' + foto.id.slice(0, 8))) {
+          const g = await fetch(`${baseDrive()}/${codificar(antes)}`, { headers: { Authorization: `Bearer ${token}` } })
+          if (g.ok) {
+            const item = await g.json()
+            const ok = await gravarLinha(usuario, reg.id, antes.join('/'), nomeFoto, item.size, mimeValido(item.file?.mimeType), item.lastModifiedDateTime)
+            return ok ? res.status(200).json({ nome: nomeFoto }) : res.status(500).json({ erro: 'Não foi possível registrar a foto' })
+          }
+        }
         console.error('anexos-upload campofoto download:', dl.status, foto.storage_path)
         return res.status(502).json({ erro: 'Foto do app de campo não encontrada no armazenamento' })
       }
@@ -424,7 +454,9 @@ module.exports = async function handler(req, res) {
       }
       const itemF = await upF.json()
       const okF = await gravarLinha(usuario, reg.id, `${caminhoPasta}/${itemF.name}`, itemF.name, buf.length, tipoFoto, itemF.lastModifiedDateTime)
-      return okF ? res.status(200).json({ nome: itemF.name }) : res.status(500).json({ erro: 'Foto enviada, mas não foi possível registrar' })
+      if (!okF) return res.status(500).json({ erro: 'Foto enviada, mas não foi possível registrar' })
+      if (itemF.size === buf.length) await soltarDoBucket(usuario, foto, `${caminhoPasta}/${itemF.name}`, token)
+      return res.status(200).json({ nome: itemF.name })
     }
 
     // --- arquivo pequeno: o próprio corpo da requisição ---

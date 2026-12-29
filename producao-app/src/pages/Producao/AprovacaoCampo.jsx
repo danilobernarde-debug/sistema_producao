@@ -402,7 +402,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
         const { data: assinadas } = await supabase.storage.from('campo-fotos').createSignedUrls(caminhos, 3600)
         ;(assinadas || []).forEach(s => { if (s.signedUrl) urls[s.path] = s.signedUrl })
       }
-      // foto de rejeitado sai do Supabase e passa a ser lida do SharePoint
+      // foto já avaliada sai do Supabase e passa a ser lida do SharePoint
       const sp = {}
       if ((ft.data || []).some(f => f.sharepoint_path && !urls[f.storage_path])) {
         try { (await linksFotosRejeitadas(r.id)).forEach(l => { sp[l.id] = l.url }) } catch { /* aparece como indisponível */ }
