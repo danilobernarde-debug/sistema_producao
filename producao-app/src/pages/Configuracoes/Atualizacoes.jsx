@@ -10,6 +10,8 @@ const VERSOES = [
     itens: [
       'Ao rejeitar, cada foto é copiada para Anexos Produção/<Contrato>/<Equipe>/<data>/Rejeitados e só então apagada do Supabase. O detalhe do registro continua mostrando as fotos',
       'Botão "Enviar fotos ao SharePoint" (Super Admin) no topo da tela: manda tudo o que está no bucket de fotos do campo. Turnos em andamento, fotos de obra e sobras vão para Anexos Produção/App de campo e continuam no Supabase',
+      'O mesmo botão migra os anexos antigos (Storage do Supabase) para o SharePoint; os originais não são apagados',
+      '"Sair" agora encerra só o navegador atual, sem derrubar as sessões em outros aparelhos e sistemas',
       'Nos registros já rejeitados (ou se a cópia falhar), o botão "Mover fotos para o SharePoint" fica no bloco de fotos',
     ],
   },

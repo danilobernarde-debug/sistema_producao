@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../supabaseClient'
-import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas, enviarTudoAoSharePoint } from '../../utils/anexosFotos'
+import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas, enviarTudoAoSharePoint, migrarAnexosAntigos } from '../../utils/anexosFotos'
 import { useAuth } from '../../hooks/useAuth'
 import useMenuColunas from '../../hooks/useMenuColunas'
 import { filtrarEOrdenar } from '../../utils/filtroColunas'
@@ -104,9 +104,11 @@ export default function AprovacaoCampo() {
   async function enviarFotos() {
     setAviso(''); setErro(''); setEnviando('Listando fotos...')
     try {
-      const r = await enviarTudoAoSharePoint((n, total) => setEnviando(`Enviando ${n} de ${total}...`))
-      setAviso(`Fotos no SharePoint: ${r.copiadas} copiada(s), ${r.movidas} rejeitada(s) movida(s), ${r.jaEstavam} já estava(m) lá.` +
-        (r.falhas ? ` ${r.falhas} falharam: ${r.motivo}` : ''))
+      const r = await enviarTudoAoSharePoint((n, total) => setEnviando(`Campo: ${n} de ${total}...`))
+      const a = await migrarAnexosAntigos((n, total) => setEnviando(`Anexos antigos: ${n} de ${total}...`))
+      const falhas = r.falhas + a.falhas
+      setAviso(`Fotos do campo: ${r.copiadas} copiada(s), ${r.movidas} rejeitada(s) movida(s), ${r.jaEstavam} já estava(m) lá. ` +
+        `Anexos antigos migrados: ${a.migrados}.` + (falhas ? ` ${falhas} falharam: ${a.motivo || r.motivo}` : ''))
     } catch (e) { setErro(e.message) }
     setEnviando('')
   }

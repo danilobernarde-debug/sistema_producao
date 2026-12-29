@@ -16,6 +16,8 @@
 //            foto de registro rejeitado: copia para o SharePoint (subpasta Rejeitados) e apaga do Supabase
 //   POST   /api/anexos-upload?copia=<caminho no bucket campo-fotos>          (só Super Admin)
 //            copia (sem apagar) para <MS_PASTA_RAIZ>/App de campo/<caminho>
+//   POST   /api/anexos-upload?migrar=<id de f_prod_arquivos>                    (só Super Admin)
+//            anexo antigo do Storage: copia para o SharePoint e aponta a linha para lá (não apaga o original)
 //   DELETE /api/anexos-upload?arquivo=<id de f_prod_arquivos>              apaga do SharePoint e da tabela
 //
 // Variáveis da Vercel: MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET (obrigatórias)
@@ -224,10 +226,52 @@ async function moverRejeitada(usuario, fotoId, res) {
   return res.status(200).json({ ok: true })
 }
 
+async function ehSuperAdmin(usuario) {
+  const [eu] = await supaJson(usuario, `d_auth_user?select=d_auth_roles(name)&uuid=eq.${usuario.id}`)
+  return eu?.d_auth_roles?.name === 'Super Admin'
+}
+
+// Anexo antigo (bucket f_prod_storage): copia para a pasta do lançamento no SharePoint, confere o tamanho e
+// só então troca path/fullpath da linha. O original fica no Storage. Repetir não duplica.
+async function migrarAntigo(usuario, arquivoId, res) {
+  if (!await ehSuperAdmin(usuario)) return res.status(403).json({ erro: 'Somente Super Admin' })
+  const [a] = await supaJson(usuario, `f_prod_arquivos?select=id,registro_id,name,type,path,fullpath&id=eq.${arquivoId}`)
+  if (!a) return res.status(404).json({ erro: 'Arquivo não encontrado' })
+  if (!(a.fullpath || '').startsWith('f_prod_storage/')) return res.status(200).json({ jaMigrado: true })
+  const ctx = await contextoRegistro(usuario, a.registro_id)
+  if (!ctx) return res.status(404).json({ erro: 'Registro não encontrado' })
+
+  const dl = await fetch(`${PRODUCAO_URL}/storage/v1/object/public/${codificar(a.fullpath.split('/'))}`)
+  if (!dl.ok) return res.status(502).json({ erro: `Arquivo antigo não encontrado (${dl.status})` })
+  const buf = Buffer.from(await dl.arrayBuffer())
+  if (!buf.length || buf.length > LIMITE_ARQUIVO) return res.status(413).json({ erro: 'Arquivo vazio ou grande demais' })
+
+  const nome = `${a.id}_${limparNomeArquivo(a.name || a.path).nome}`
+  const up = await fetch(`${baseDrive()}/${codificar([...ctx.pasta, nome])}:/content?@microsoft.graph.conflictBehavior=replace`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${await obterTokenGraph()}`, 'Content-Type': mimeValido(a.type) },
+    body: buf,
+  })
+  if (!up.ok) {
+    console.error('anexos-upload migrar graph:', up.status, (await up.text()).slice(0, 300))
+    return res.status(502).json({ erro: 'Falha ao gravar no SharePoint' })
+  }
+  const item = await up.json()
+  if (item.size !== buf.length) return res.status(502).json({ erro: 'A cópia no SharePoint ficou incompleta' })
+
+  const caminho = `${ctx.pasta.join('/')}/${item.name}`
+  const marca = await supa(usuario, `f_prod_arquivos?id=eq.${a.id}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ path: caminho, fullpath: 'sharepoint/' + caminho }),
+  })
+  if (!marca.ok || !(await marca.json()).length) return res.status(500).json({ erro: 'Arquivo copiado, mas não foi possível registrar' })
+  return res.status(200).json({ ok: true })
+}
+
 // Cópia avulsa de um arquivo do bucket campo-fotos, mantendo as pastas. Não apaga nada.
 async function copiarDoBucket(usuario, caminho, res) {
-  const [eu] = await supaJson(usuario, `d_auth_user?select=d_auth_roles(name)&uuid=eq.${usuario.id}`)
-  if (eu?.d_auth_roles?.name !== 'Super Admin') return res.status(403).json({ erro: 'Somente Super Admin' })
+  if (!await ehSuperAdmin(usuario)) return res.status(403).json({ erro: 'Somente Super Admin' })
   const partes = String(caminho).split('/')
   if (partes.some(p => !p || p === '.' || p === '..')) return res.status(400).json({ erro: 'Caminho inválido' })
 
@@ -299,6 +343,10 @@ module.exports = async function handler(req, res) {
       return await moverRejeitada(usuario, req.query.rejeitada, res)
     }
 
+    if (req.query.migrar) {
+      if (!/^\d+$/.test(req.query.migrar)) return res.status(400).json({ erro: 'Informe migrar (número)' })
+      return await migrarAntigo(usuario, req.query.migrar, res)
+    }
     if (req.query.copia) return await copiarDoBucket(usuario, req.query.copia, res)
 
     const registroId = req.query.registro

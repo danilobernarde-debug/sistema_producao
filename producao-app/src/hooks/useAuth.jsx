@@ -75,7 +75,8 @@ export function AuthProvider({ children }) {
   }
 
   async function sair() {
-    await supabase.auth.signOut()
+    // só este navegador: o padrão ('global') derruba as sessões do usuário em todos os sistemas e aparelhos
+    await supabase.auth.signOut({ scope: 'local' })
   }
 
   function atualizarPerfil(dados) {

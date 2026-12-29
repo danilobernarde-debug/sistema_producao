@@ -154,6 +154,10 @@ export function linksFotosRejeitadas(registroCampoId) {
 
 const chaveFoto = id => id.slice(0, 8)
 
+// o servidor não reconhece mais a sessão: não adianta seguir com os outros arquivos
+const sessaoCaiu = e => /login 40[13]/.test(e.message)
+const ERRO_SESSAO = 'Sua sessão foi encerrada no servidor. Saia do sistema, entre de novo e repita o envio.'
+
 async function listarBucket(prefixo = '') {
   const caminhos = []
   for (let de = 0; ; de += 1000) {
@@ -197,8 +201,35 @@ export async function enviarTudoAoSharePoint(aoAndar) {
       } else {
         await chamarUpload(`/api/anexos-upload?copia=${encodeURIComponent(caminhos[i])}`, { method: 'POST' }); r.copiadas++
       }
-    } catch (e) { r.falhas++; r.motivo = e.message }
+    } catch (e) {
+      if (sessaoCaiu(e)) throw new Error(ERRO_SESSAO)
+      r.falhas++; r.motivo = e.message
+    }
   }
+  return r
+}
+
+// Anexos antigos (Storage do Supabase) para o SharePoint, 4 por vez. Pode parar e repetir: só pega os que faltam.
+export async function migrarAnexosAntigos(aoAndar) {
+  const { data, error } = await supabase.from('f_prod_arquivos').select('id')
+    .like('fullpath', 'f_prod_storage/%').order('id').limit(1000)
+  if (error) throw new Error(error.message)
+  const fila = data.map(a => a.id)
+  const r = { migrados: 0, falhas: 0, motivo: '' }
+  let feitos = 0
+  let parou = false
+  const trabalhar = async () => {
+    while (fila.length && !parou) {
+      const id = fila.shift()
+      try { await chamarUpload(`/api/anexos-upload?migrar=${id}`, { method: 'POST' }); r.migrados++ } catch (e) {
+        if (sessaoCaiu(e)) parou = true
+        r.falhas++; r.motivo = e.message
+      }
+      aoAndar?.(++feitos, data.length)
+    }
+  }
+  await Promise.all([trabalhar(), trabalhar(), trabalhar(), trabalhar()])
+  if (parou) throw new Error(ERRO_SESSAO)
   return r
 }
 
