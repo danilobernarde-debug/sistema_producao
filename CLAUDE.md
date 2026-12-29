@@ -59,8 +59,8 @@ Configurações → Atualizações, visível só para `danilo@dbmachado.com`.
   A foto **não** é apagada do Supabase.
 - Se a cópia falhar, o registro continua aprovado; o botão "Copiar fotos de novo" (aba Aprovados)
   repete só as que faltam (635110a).
-- 29/12/2026, **em aberto**: os anexos respondiam "Não autorizado" (registro 24668, 3 fotos não
-  copiadas). A mensagem agora traz a etapa entre parênteses: use-a para achar a causa. A Vercel já
-  tem `SUPABASE_URL` apontando para `supabase.dbmachado.com`.
+- 29/12/2026: os anexos responderam "Não autorizado" (registro 24668, 3 fotos não copiadas). Depois
+  da publicação de 313dfcf voltou a funcionar e as fotos foram copiadas pelo botão. **A causa não foi
+  identificada**; se repetir, a etapa entre parênteses na mensagem mostra onde o login foi recusado.
 - Ainda não feito (só conversado): copiar também as fotos de registros rejeitados e apagar do Supabase
   apenas depois que a cópia no SharePoint estiver confirmada; se falhar, não apagar.
