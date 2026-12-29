@@ -152,6 +152,56 @@ export function linksFotosRejeitadas(registroCampoId) {
   return chamarApi(`/api/anexos-fotos?campo=${registroCampoId}`)
 }
 
+const chaveFoto = id => id.slice(0, 8)
+
+async function listarBucket(prefixo = '') {
+  const caminhos = []
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await supabase.storage.from('campo-fotos').list(prefixo, { limit: 1000, offset: de })
+    if (error) throw new Error(error.message)
+    for (const item of data) {
+      const caminho = prefixo ? `${prefixo}/${item.name}` : item.name
+      if (item.id) caminhos.push(caminho)
+      else caminhos.push(...await listarBucket(caminho)) // sem id = pasta
+    }
+    if (data.length < 1000) return caminhos
+  }
+}
+
+// Manda ao SharePoint tudo o que está em campo-fotos. Rejeitadas são movidas; aprovadas que já estão nos
+// anexos do lançamento são puladas; o resto (turnos, fotos de obra, sobras) é copiado e continua no Supabase.
+export async function enviarTudoAoSharePoint(aoAndar) {
+  const caminhos = await listarBucket()
+  const { data: fotos, error } = await supabase.from('campo_registro_fotos')
+    .select('id, storage_path, campo_registros_producao(status, f_prod_registro_id)')
+  if (error) throw new Error(error.message)
+  const porCaminho = new Map((fotos || []).map(f => [f.storage_path, f]))
+
+  const ids = [...new Set((fotos || []).map(f => f.campo_registros_producao?.f_prod_registro_id).filter(Boolean))]
+  const anexos = ids.length
+    ? await supabase.from('f_prod_arquivos').select('registro_id, name').in('registro_id', ids)
+    : { data: [] }
+  if (anexos.error) throw new Error(anexos.error.message)
+  const jaAnexadas = new Set((anexos.data || []).map(a => `${a.registro_id}/${String(a.name).slice(6, 14)}`))
+
+  const r = { movidas: 0, copiadas: 0, jaEstavam: 0, falhas: 0, motivo: '' }
+  for (let i = 0; i < caminhos.length; i++) {
+    aoAndar?.(i + 1, caminhos.length)
+    const foto = porCaminho.get(caminhos[i])
+    const campo = foto?.campo_registros_producao
+    try {
+      if (campo?.status === 'rejeitado') {
+        await moverFotoRejeitada(foto.id); r.movidas++
+      } else if (campo?.f_prod_registro_id && jaAnexadas.has(`${campo.f_prod_registro_id}/${chaveFoto(foto.id)}`)) {
+        r.jaEstavam++
+      } else {
+        await chamarUpload(`/api/anexos-upload?copia=${encodeURIComponent(caminhos[i])}`, { method: 'POST' }); r.copiadas++
+      }
+    } catch (e) { r.falhas++; r.motivo = e.message }
+  }
+  return r
+}
+
 // apaga o anexo (arquivo no SharePoint + linha em f_prod_arquivos)
 export function excluirAnexo(arquivoId) {
   return chamarUpload(`/api/anexos-upload?arquivo=${arquivoId}`, { method: 'DELETE' })

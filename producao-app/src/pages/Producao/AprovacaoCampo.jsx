@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../supabaseClient'
-import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas } from '../../utils/anexosFotos'
+import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas, enviarTudoAoSharePoint } from '../../utils/anexosFotos'
+import { useAuth } from '../../hooks/useAuth'
 import useMenuColunas from '../../hooks/useMenuColunas'
 import { filtrarEOrdenar } from '../../utils/filtroColunas'
 import TurnosAbertos from './TurnosAbertos'
@@ -97,6 +98,18 @@ export default function AprovacaoCampo() {
   const itemLink = params.get('item') // vindo do selo "App de campo" do lançamento
   const [atualizacao, setAtualizacao] = useState(0) // botão Atualizar da aba Em andamento
   const menu = useMenuColunas(COLUNAS_MENU)
+  const { perfil } = useAuth()
+  const [enviando, setEnviando] = useState('') // andamento do envio de todas as fotos ao SharePoint
+
+  async function enviarFotos() {
+    setAviso(''); setErro(''); setEnviando('Listando fotos...')
+    try {
+      const r = await enviarTudoAoSharePoint((n, total) => setEnviando(`Enviando ${n} de ${total}...`))
+      setAviso(`Fotos no SharePoint: ${r.copiadas} copiada(s), ${r.movidas} rejeitada(s) movida(s), ${r.jaEstavam} já estava(m) lá.` +
+        (r.falhas ? ` ${r.falhas} falharam: ${r.motivo}` : ''))
+    } catch (e) { setErro(e.message) }
+    setEnviando('')
+  }
   const registrosVisiveis = filtrarEOrdenar(registros, menu.filtros, menu.ordem, COLUNAS_MENU, valorMenu)
 
   useEffect(() => {
@@ -221,6 +234,11 @@ export default function AprovacaoCampo() {
     <div className="pagina">
       <div className="pagina-header">
         <h1 className="pagina-titulo">Aprovação — Produção do Campo</h1>
+        {perfil?.d_auth_roles?.name === 'Super Admin' && (
+          <button className="btn btn-secundario" onClick={enviarFotos} disabled={!!enviando} style={{ marginLeft: 'auto', marginRight: 8 }}>
+            {enviando || 'Enviar fotos ao SharePoint'}
+          </button>
+        )}
         <button
           className="btn btn-secundario"
           onClick={aba === 'aberto' ? () => setAtualizacao(n => n + 1) : recarregar}

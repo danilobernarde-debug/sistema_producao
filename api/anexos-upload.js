@@ -14,6 +14,8 @@
 //            ao aprovar um registro do app de campo: copia a foto do bucket campo-fotos para o SharePoint
 //   POST   /api/anexos-upload?rejeitada=<uuid de campo_registro_fotos>
 //            foto de registro rejeitado: copia para o SharePoint (subpasta Rejeitados) e apaga do Supabase
+//   POST   /api/anexos-upload?copia=<caminho no bucket campo-fotos>          (só Super Admin)
+//            copia (sem apagar) para <MS_PASTA_RAIZ>/App de campo/<caminho>
 //   DELETE /api/anexos-upload?arquivo=<id de f_prod_arquivos>              apaga do SharePoint e da tabela
 //
 // Variáveis da Vercel: MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET (obrigatórias)
@@ -222,6 +224,33 @@ async function moverRejeitada(usuario, fotoId, res) {
   return res.status(200).json({ ok: true })
 }
 
+// Cópia avulsa de um arquivo do bucket campo-fotos, mantendo as pastas. Não apaga nada.
+async function copiarDoBucket(usuario, caminho, res) {
+  const [eu] = await supaJson(usuario, `d_auth_user?select=d_auth_roles(name)&uuid=eq.${usuario.id}`)
+  if (eu?.d_auth_roles?.name !== 'Super Admin') return res.status(403).json({ erro: 'Somente Super Admin' })
+  const partes = String(caminho).split('/')
+  if (partes.some(p => !p || p === '.' || p === '..')) return res.status(400).json({ erro: 'Caminho inválido' })
+
+  const dl = await fetch(`${PRODUCAO_URL}/storage/v1/object/campo-fotos/${codificar(partes)}`, {
+    headers: { apikey: PRODUCAO_ANON, Authorization: `Bearer ${usuario.token}` },
+  })
+  if (!dl.ok) return res.status(502).json({ erro: 'Arquivo não encontrado no armazenamento' })
+  const buf = Buffer.from(await dl.arrayBuffer())
+  if (!buf.length || buf.length > LIMITE_ARQUIVO) return res.status(413).json({ erro: 'Arquivo vazio ou grande demais' })
+
+  const destino = [limpar(PASTA_RAIZ, 'Anexos'), 'App de campo', ...partes.map(p => limpar(p, 'arquivo'))]
+  const up = await fetch(`${baseDrive()}/${codificar(destino)}:/content?@microsoft.graph.conflictBehavior=replace`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${await obterTokenGraph()}`, 'Content-Type': mimeValido((dl.headers.get('content-type') || '').split(';')[0].trim()) },
+    body: buf,
+  })
+  if (!up.ok) {
+    console.error('anexos-upload copia graph:', up.status, (await up.text()).slice(0, 300))
+    return res.status(502).json({ erro: 'Falha ao gravar no SharePoint' })
+  }
+  return res.status(200).json({ ok: true })
+}
+
 async function excluir(usuario, arquivoId, res) {
   const [a] = await supaJson(usuario, `f_prod_arquivos?select=id,registro_id,path,fullpath&id=eq.${arquivoId}`)
   if (!a) return res.status(404).json({ erro: 'Arquivo não encontrado' })
@@ -269,6 +298,8 @@ module.exports = async function handler(req, res) {
       if (!/^[0-9a-f-]{36}$/i.test(req.query.rejeitada)) return res.status(400).json({ erro: 'Foto inválida' })
       return await moverRejeitada(usuario, req.query.rejeitada, res)
     }
+
+    if (req.query.copia) return await copiarDoBucket(usuario, req.query.copia, res)
 
     const registroId = req.query.registro
     if (!/^\d+$/.test(registroId || '')) return res.status(400).json({ erro: 'Informe registro (número)' })

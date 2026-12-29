@@ -9,6 +9,7 @@ const VERSOES = [
     resumo: 'Aprovação do campo: fotos dos rejeitados vão para o SharePoint',
     itens: [
       'Ao rejeitar, cada foto é copiada para Anexos Produção/<Contrato>/<Equipe>/<data>/Rejeitados e só então apagada do Supabase. O detalhe do registro continua mostrando as fotos',
+      'Botão "Enviar fotos ao SharePoint" (Super Admin) no topo da tela: manda tudo o que está no bucket de fotos do campo. Turnos em andamento, fotos de obra e sobras vão para Anexos Produção/App de campo e continuam no Supabase',
       'Nos registros já rejeitados (ou se a cópia falhar), o botão "Mover fotos para o SharePoint" fica no bloco de fotos',
     ],
   },
