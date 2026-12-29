@@ -8,6 +8,8 @@ import VisualizadorFoto from './VisualizadorFotoCampo'
 const INTERVALO_MS = 30_000
 // Depois disso para de consultar sozinho (aba esquecida aberta); recarregar a tela recomeça.
 const LIMITE_AUTOMATICO_MS = 10 * 60_000
+// Turno parado há mais que isso pode ser excluído (o banco confere de novo).
+const IDADE_PARA_EXCLUIR_MS = 24 * 60 * 60_000
 
 const dataBr = iso => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '-')
 const dataHoraBr = iso => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-')
@@ -48,6 +50,8 @@ export default function TurnosAbertos({ camposLabel, atualizacao }) {
     setErro('')
     setTurnos(data.filter(t => !jaNaFila.has(t.id)).map(t => ({
       ...t, _encarregado: mEnc[t.encarregado_id] || mUser[t.usuario_id] || '-',
+      _enviado_por: mUser[t.usuario_id] || '-',
+      _antigo: Date.now() - new Date(t.aberto_em).getTime() > IDADE_PARA_EXCLUIR_MS,
     })))
   }, [])
 
@@ -57,6 +61,18 @@ export default function TurnosAbertos({ camposLabel, atualizacao }) {
     const limite = setTimeout(() => { clearInterval(relogio); setPausadoEm(atualizacao) }, LIMITE_AUTOMATICO_MS)
     return () => { clearTimeout(primeira); clearTimeout(limite); clearInterval(relogio) }
   }, [carregar, atualizacao])
+
+  const excluir = async t => {
+    if (!window.confirm(`Excluir o turno de ${t._enviado_por} (${dataBr(t.data_producao)})?\n\nEle sai só desta lista. Se o celular ainda tiver o turno e conectar, ele volta a aparecer.`)) return
+    const { data, error } = await supabase.from('campo_turnos_abertos').delete().eq('id', t.id).select('id')
+    // Sem a permissão de excluir no banco, o delete não dá erro: só não apaga nada.
+    if (error || !data.length) {
+      window.alert(error?.message || 'Não foi possível excluir o turno (sem permissão ou ele já saiu da lista).')
+      return
+    }
+    if (abertoId === t.id) setAbertoId(null)
+    carregar()
+  }
 
   const turno = turnos?.find(t => t.id === abertoId)
 
@@ -77,17 +93,23 @@ export default function TurnosAbertos({ camposLabel, atualizacao }) {
           <div className="tabela-container">
             <table className="tabela">
               <thead>
-                <tr><th>Data</th><th>Encarregado</th><th>Contrato</th><th>Equipe</th><th>Início</th><th>Atualizado em</th></tr>
+                <tr><th>Data</th><th>Encarregado</th><th>Enviado por</th><th>Contrato</th><th>Equipe</th><th>Início</th><th>Atualizado em</th><th></th></tr>
               </thead>
               <tbody>
                 {turnos.map(t => (
                   <tr key={t.id} onClick={() => setAbertoId(t.id)} style={{ cursor: 'pointer' }}>
                     <td>{dataBr(t.data_producao)}</td>
                     <td>{t._encarregado}</td>
+                    <td>{t._enviado_por}</td>
                     <td>{t.dados.contrato || '-'}</td>
                     <td>{t.dados.equipe || '-'}</td>
                     <td>{t.dados.metadata?.horario_inicio || '-'}</td>
                     <td>{dataHoraBr(t.atualizado_em)}</td>
+                    <td>
+                      {t._antigo && (
+                        <button className="btn btn-secundario" onClick={e => { e.stopPropagation(); excluir(t) }}>Excluir</button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -126,6 +148,7 @@ function Detalhe({ turno, camposLabel, onFechar }) {
         <button className="btn btn-secundario" onClick={onFechar}>Fechar</button>
       </div>
       <p>{[turno.dados.tipo_equipe, turno.dados.obra].filter(Boolean).join(' · ')}</p>
+      <p><strong>Enviado por: </strong>{turno._enviado_por}</p>
       <p>
         <strong>Local de abertura: </strong>
         {mapa ? <a href={mapa} target="_blank" rel="noreferrer">Ver no mapa</a> : 'sem localização'}
