@@ -5,6 +5,7 @@ import jsPDF from 'jspdf'
 import { supabase } from '../../supabaseClient'
 import { useCamposDinamicos } from '../../hooks/useCamposDinamicos'
 import CampoDinamico from '../../components/CampoDinamico'
+import { errosDaPlaca } from '../../utils/placa'
 import { separarObra, errosOsOuObra, errosOsOuObraRegistro } from '../../utils/obraAtividade'
 import BotaoCoordsMap from '../../components/BotaoCoordsMap'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
@@ -549,6 +550,14 @@ export default function EditarRegistro() {
 
     setSalvando(true)
     try {
+      const erroPlaca = await errosDaPlaca(camposRegistro, metaRegistro)
+      if (erroPlaca.reg_placa) {
+        setErrosCampos(erroPlaca)
+        setErro(erroPlaca.reg_placa)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+
       // BLOQUEIO DISPONIBILIDADE DIA ÚNICO (só tela; regra e como desfazer em src/utils/disponibilidade.js)
       // Roda antes de gravar/apagar qualquer coisa (aqui as atividades são apagadas e recriadas).
       const msgDisp = await verificarDiaDisponibilidade({
