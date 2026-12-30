@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../supabaseClient'
 import { copiarFotoCampo, moverFotoRejeitada, linksFotosRejeitadas, enviarTudoAoSharePoint, migrarAnexosAntigos } from '../../utils/anexosFotos'
@@ -7,10 +7,13 @@ import useMenuColunas from '../../hooks/useMenuColunas'
 import { filtrarEOrdenar } from '../../utils/filtroColunas'
 import TurnosAbertos from './TurnosAbertos'
 import VisualizadorFoto from './VisualizadorFotoCampo'
+import { EditorCorrecao, HistoricoCorrecoes } from './CorrecaoCampo'
+import { grupoDe, osDe } from './gruposCampo'
 
 // Fila de aprovação da produção lançada pelo app de campo (app_campo).
 // O encarregado grava em campo_registros_producao (+ filhas); aqui o escritório confere e
-// aprova (copia para f_prod_* via fn_prod_aprovar_registro_campo) ou rejeita com motivo.
+// aprova (copia para f_prod_* via fn_prod_aprovar_registro_campo), rejeita com motivo ou corrige e
+// aprova de uma vez: o encarregado só recebe o aviso no app.
 // SQL: supabase/aprovacao_producao_campo_04_11_2026.sql
 
 const LIMITE = 100
@@ -359,7 +362,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   const [fotos, setFotos] = useState([])
   const [erroCarga, setErroCarga] = useState('')
   const [fotoAberta, setFotoAberta] = useState(null) // índice da foto ampliada
-  const [modo, setModo] = useState('ver') // ver | rejeitar
+  const [modo, setModo] = useState('ver') // ver | rejeitar | corrigir
   const [motivo, setMotivo] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [progresso, setProgresso] = useState('') // texto enquanto as fotos são copiadas ao aprovar
@@ -473,6 +476,10 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   }
 
   const total = atividades.reduce((s, a) => s + (a._valor || 0), 0)
+  // agrupadas por OS / obra (contratos sem isso ficam na ordem em que vieram, sem cabeçalho)
+  const temGrupo = atividades.some(a => grupoDe(a))
+  const emOrdem = temGrupo ? [...atividades].sort((a, b) => grupoDe(a).localeCompare(grupoDe(b), 'pt-BR', { numeric: true })) : atividades
+
   const semPreco = atividades.filter(a => a._valor === null).length
   const pendente = r.status === 'pendente'
   const metaRegistro = Object.entries(r.metadata_registro || {})
@@ -495,17 +502,21 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
     setSalvando(true); setErro('')
     const { data, error } = await supabase.rpc('fn_prod_aprovar_registro_campo', { p_id: r.id })
     if (error) { setSalvando(false); setErro(mensagemErro(error)); return }
+    await concluirAprovacao(data)
+  }
 
+  async function concluirAprovacao(numeroLancamento) {
+    setSalvando(true)
     // as fotos de campo vão para o SharePoint, ligadas ao lançamento criado (a aprovação já valeu; falha só avisa)
     let falhas = 0
     for (let i = 0; i < fotos.length; i++) {
       setProgresso(`Copiando fotos para o SharePoint (${i + 1} de ${fotos.length})...`)
-      try { await copiarFotoCampo(data, fotos[i].id) } catch { falhas++ }
+      try { await copiarFotoCampo(numeroLancamento, fotos[i].id) } catch { falhas++ }
     }
     setProgresso('')
     setSalvando(false)
     const aviso = falhas > 0 ? ` Atenção: ${falhas} de ${fotos.length} foto(s) não foram copiadas para o SharePoint; elas continuam no app de campo.` : ''
-    onConcluir(`Registro aprovado e lançado em Produção (nº ${data}).${aviso}`)
+    onConcluir(`Registro aprovado e lançado em Produção (nº ${numeroLancamento}).${aviso}`)
   }
 
   async function rejeitar() {
@@ -616,6 +627,10 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
           ) : (
             <>
               <Bloco titulo={`Atividades (${atividades.length})`}>
+                {modo === 'corrigir' ? (
+                  <EditorCorrecao registro={r} atividades={emOrdem} onVoltar={() => setModo('ver')} onAprovado={n => { setModo('ver'); concluirAprovacao(n) }} />
+                ) : (
+                <>
                 <div className="tabela-container">
                   <table className="tabela">
                     <thead>
@@ -628,10 +643,16 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {atividades.map(a => {
-                        const meta = Object.entries(a.metadata_atividades || {}).filter(([, v]) => textoValor(v) !== null)
+                      {emOrdem.map((a, i) => {
+                        const meta = Object.entries(a.metadata_atividades || {})
+                          .filter(([k, v]) => textoValor(v) !== null && !(k === 'os' && osDe(a)))
+                        const grupo = grupoDe(a)
                         return (
-                          <tr key={a.id}>
+                          <Fragment key={a.id}>
+                          {temGrupo && (i === 0 || grupo !== grupoDe(emOrdem[i - 1])) && (
+                            <tr><td colSpan={5} style={{ fontWeight: 700, background: '#f3f4f6' }}>{grupo || 'Sem obra/OS'}</td></tr>
+                          )}
+                          <tr>
                             <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
                               <div>{a._atv ? `${a._atv.codigo_op ? `[${a._atv.codigo_op}] ` : ''}${a._atv.descricao}` : `Atividade #${a.atividade_id}`}</div>
                               {meta.length > 0 && (
@@ -649,6 +670,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                                 : reais.format(a._valor)}
                             </td>
                           </tr>
+                          </Fragment>
                         )
                       })}
                     </tbody>
@@ -664,7 +686,11 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                   Valor calculado no celular (UPE × preço do UPE × quantidade). O valor final em Produção é recalculado pelo banco
                   (atividades de disponibilidade, por exemplo, entram com quantidade 1).
                 </div>
+                </>
+                )}
               </Bloco>
+
+              <HistoricoCorrecoes registroId={r.id} />
 
               <Bloco titulo={`Colaboradores presentes (${colaboradores.length})`}>
                 {colaboradores.length === 0 ? (
@@ -730,13 +756,16 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
           />
         )}
 
-        {pendente && (
+        {pendente && modo !== 'corrigir' && (
           <div style={estilos.modalRodape}>
             {modo === 'ver' ? (
               <>
                 {erro && <div className="campo-erro-msg" style={{ flex: 1 }}>{erro}</div>}
                 <button className="btn btn-perigo" disabled={salvando || carregando} onClick={() => { setModo('rejeitar'); setErro('') }}>
                   Rejeitar
+                </button>
+                <button className="btn btn-secundario" disabled={salvando || carregando || atividades.length === 0} onClick={() => { setModo('corrigir'); setErro('') }}>
+                  Corrigir
                 </button>
                 <button className="btn btn-sucesso" disabled={salvando || carregando || atividades.length === 0} onClick={aprovar}>
                   {salvando ? (progresso || 'Aprovando...') : '✓ Aprovar e lançar em Produção'}

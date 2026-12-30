@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient'
 import { useAuth } from '../../hooks/useAuth'
 import { useCamposDinamicos } from '../../hooks/useCamposDinamicos'
 import CampoDinamico from '../../components/CampoDinamico'
+import { separarObra, errosOsOuObra } from '../../utils/obraAtividade'
 import BotaoCoordsMap from '../../components/BotaoCoordsMap'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
 import { verificarDiaDisponibilidade } from '../../utils/disponibilidade'
@@ -382,6 +383,7 @@ export default function NovoRegistro() {
         if (c.obrigatorio && !it.meta[c.config_campos.nome])
           erros[`at_${idx}_${c.config_campos.nome}`] = 'Obrigatório'
       })
+      Object.assign(erros, errosOsOuObra(camposAtividade, it.meta, idx))
     })
     return erros
   }
@@ -450,7 +452,7 @@ export default function NovoRegistro() {
             quantidade: qtd,
             upe: vals ? vals.upe : null,
             preco_upe: vals ? vals.precoUpe : null,
-            metadata_atividades: meta,
+            ...separarObra(meta),
             origem: 'sistema-claude',
           }
         })
@@ -821,9 +823,16 @@ export default function NovoRegistro() {
                         {errosCampos[`at_${idx}_qtd`] && <div className="campo-erro-msg">{errosCampos[`at_${idx}_qtd`]}</div>}
                       </div>
                     )}
-                    {camposAtividade.filter(c => !['comprimento', 'largura'].includes(c.config_campos.nome)).map(c => (
+                    {camposAtividade.filter(c => !['comprimento', 'largura'].includes(c.config_campos.nome)).map(c => c.config_campos.nome === 'obra_id' ? (
+                      <div key={c.id} className="campo-grupo">
+                        <label className="campo-label">Obra {c.obrigatorio && <span className="obrigatorio">*</span>}</label>
+                        <SelectPesquisavel opcoes={opcoesObras} valor={item.meta.obra_id ? String(item.meta.obra_id) : ''}
+                          onChange={v => { alterarMetaAtividade(idx, 'obra_id', v); if (v && item.meta.os) alterarMetaAtividade(idx, 'os', '') }}
+                          placeholder="Pesquise a obra..." disabled={opcoesObras.length === 0} erro={errosCampos[`at_${idx}_obra_id`]} />
+                      </div>
+                    ) : (
                       <CampoDinamico key={c.id} campo={c} valor={item.meta[c.config_campos.nome]}
-                        onChange={(nome, valor) => alterarMetaAtividade(idx, nome, valor)}
+                        onChange={(nome, valor) => { alterarMetaAtividade(idx, nome, valor); if (nome === 'os' && valor && item.meta.obra_id) alterarMetaAtividade(idx, 'obra_id', '') }}
                         erro={errosCampos[`at_${idx}_${c.config_campos.nome}`]} />
                     ))}
                   </div>

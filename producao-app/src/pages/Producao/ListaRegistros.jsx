@@ -72,7 +72,7 @@ const CAMPOS_DEF = [
   { key: 'equipe_id',      label: 'Equipe',         tipo: 'sel_equipe'   },
   { key: 'origem',         label: 'Origem',         tipo: 'sel_origem'   },
   { key: 'encarregado_id', label: 'Encarregado',    tipo: 'sel_enc'      },
-  { key: 'obra_id',        label: 'Nr. Obra',       tipo: 'texto'        },
+  { key: 'obra_id',        label: 'Nr. Obra',       tipo: 'sel_num'      }, // obra do lançamento ou de alguma atividade
   { key: 'obs',            label: 'Observações',    tipo: 'texto'        }, // filtra em metadata_registro->>observacoes
   { key: 'criado_em',      label: 'Criado em',      tipo: 'data'         }, // usa gte/lte para cobrir o dia inteiro
   { key: 'criado_por',     label: 'Criado por',     tipo: 'texto'        }, // subquery em d_auth_user — ver buscar()
@@ -251,7 +251,10 @@ export default function ListaRegistros() {
       let col = campo
       if (campo === 'obs') col = 'metadata_registro->>observacoes'
 
-      if (campo === 'criado_em') {
+      if (campo === 'obra_id') { // fn_prod_obras: relatorios_obra_por_atividade_29_12_2026.sql
+        const obra = `{${Number(valor)}}`
+        q = operador === 'diferente' ? q.not('fn_prod_obras', 'cs', obra) : q.filter('fn_prod_obras', 'cs', obra)
+      } else if (campo === 'criado_em') {
         if (operador === 'igual') q = q.gte(col, `${valor}T00:00:00`).lte(col, `${valor}T23:59:59`)
         else if (operador === 'maior') q = q.gt(col, `${valor}T23:59:59`)
         else if (operador === 'menor') q = q.lt(col, `${valor}T00:00:00`)
@@ -293,7 +296,7 @@ export default function ListaRegistros() {
     }
 
     let baseQ = supabase.from('f_prod_registro')
-      .select('id, data_producao, contrato_id, tipo_equipe_id, equipe_id, encarregado_id, obra_id, metadata_registro, criado_em, criado_por_id', { count: 'exact' })
+      .select('id, data_producao, contrato_id, tipo_equipe_id, equipe_id, encarregado_id, obra_id, fn_prod_obras, metadata_registro, criado_em, criado_por_id', { count: 'exact' })
 
     if (ordem) baseQ = baseQ.order(ordem.ordem, { ascending: ordem.asc })
     baseQ = baseQ.order('data_producao', { ascending: false })
@@ -320,7 +323,7 @@ export default function ListaRegistros() {
         return supabase.from('d_colaboradores').select('id, matricula_nome').in('id', encIds)
       })(),
       ids.length > 0
-        ? supabase.from('f_prod_atividades').select('registro_id, valor_total').in('registro_id', ids)
+        ? supabase.from('f_prod_atividades').select('registro_id, valor_total, metadata_atividades').in('registro_id', ids)
         : Promise.resolve({ data: [] }),
       ids.length > 0
         ? supabase.from('f_prod_colaboradores').select('registro_id, equipe_id').in('registro_id', ids)
@@ -337,7 +340,10 @@ export default function ListaRegistros() {
     const newCriadoPorMap = {}
     ;(criadoPorResult.data || []).forEach(u => { newCriadoPorMap[u.uuid] = u.nome })
     const newTotalMap = {}
+    const osMap = {} // C&M Gurupi: a OS é por atividade
     ;(atividadesResult.data || []).forEach(a => {
+      const os = String(a.metadata_atividades?.os ?? '').trim()
+      if (os) (osMap[a.registro_id] ||= new Set()).add(os)
       newTotalMap[a.registro_id] = (newTotalMap[a.registro_id] || 0) + Number(a.valor_total || 0)
     })
     const newEquipeColabMap = {}
@@ -346,7 +352,11 @@ export default function ListaRegistros() {
       if (c.equipe_id) newEquipeColabMap[c.registro_id].add(c.equipe_id)
     })
 
-    setRegistrosRaw(rows)
+    setRegistrosRaw(rows.map(r => {
+      const os = new Set(osMap[r.id])
+      if (r.metadata_registro?.os) os.add(String(r.metadata_registro.os))
+      return { ...r, _os: [...os].join(', ') }
+    }))
     setEncMap(newEncMap)
     setCriadoPorMap(newCriadoPorMap)
     setTotalMap(newTotalMap)
@@ -381,7 +391,7 @@ export default function ListaRegistros() {
       case 'observacoes':   return { valor: r.metadata_registro?.observacoes, texto: r.metadata_registro?.observacoes }
       case 'criado_em':     return { valor: dia(r.criado_em), texto: dia(r.criado_em) && formatarData(dia(r.criado_em)) }
       case 'encarregado':   return { valor: r.encarregado_id, texto: r._encarregado_nome }
-      case 'obra':          return { valor: r.obra_id, texto: r.obra_id }
+      case 'obra':          return r.fn_prod_obras?.length === 1 ? { valor: r.fn_prod_obras[0], texto: r.fn_prod_obras[0] } : null
       case 'criado_por':    return { valor: r._criado_por_nome, texto: r._criado_por_nome }
       default:              return null
     }
@@ -449,8 +459,8 @@ export default function ListaRegistros() {
       case 'tipo_equipe':  return tipoEquipeMap[r.tipo_equipe_id] || '-'
       case 'equipe':       return r.descricao_equipe || '-'
       case 'encarregado':  return r._encarregado_nome || '-'
-      case 'obra':         return r.obra_id || '-'
-      case 'os':           return r.metadata_registro?.os || '-'
+      case 'obra':         return r.fn_prod_obras?.join(', ') || '-'
+      case 'os':           return r._os || '-'
       case 'criado_por':   return r._criado_por_nome || '-'
       case 'observacoes':  return r.metadata_registro?.observacoes || '-'
       case 'valor_total':  return r.valor_total > 0

@@ -19,7 +19,7 @@ const CAMPOS_DEF = [
   { key: 'contrato_id',    label: 'Contrato',         tipo: 'sel_contrato', col: 'registro.contrato_id' },
   { key: 'equipe_id',      label: 'Equipe',           tipo: 'sel_equipe',   col: 'registro.equipe_id' },
   { key: 'encarregado_id', label: 'Encarregado',      tipo: 'sel_enc',      col: 'registro.encarregado_id' },
-  { key: 'obra_id',        label: 'Nr. Obra',         tipo: 'sel_num',      col: 'registro.obra_id' },
+  { key: 'obra_id',        label: 'Nr. Obra',         tipo: 'sel_num',      col: 'registro.fn_prod_obras' },
   { key: 'registro_id',    label: 'ID do Lançamento', tipo: 'sel_num',      col: 'registro_id' },
   { key: 'nome',           label: 'Nome do Arquivo',  tipo: 'texto',        col: 'name' },
   { key: 'tipo_arquivo',   label: 'Tipo de Arquivo',  tipo: 'sel_tipo',     col: 'type' },
@@ -112,7 +112,10 @@ export default function Busca({ cad }) {
         else if (operador === 'menor') q = q.lt(col, kb * 1024)
         continue
       }
-      if (campo === 'data_cadastro') {
+      if (campo === 'obra_id') { // obra do lançamento ou de alguma atividade
+        const obra = `{${Number(valor)}}`
+        q = operador === 'diferente' ? q.not(col, 'cs', obra) : q.filter(col, 'cs', obra)
+      } else if (campo === 'data_cadastro') {
         if (operador === 'igual') q = q.gte(col, `${valor}T00:00:00-03:00`).lte(col, `${valor}T23:59:59-03:00`)
         else if (operador === 'maior') q = q.gt(col, `${valor}T23:59:59-03:00`)
         else if (operador === 'menor') q = q.lt(col, `${valor}T00:00:00-03:00`)

@@ -52,7 +52,7 @@ function PainelInfo({ aberto, onFechar }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: 13, color: '#374151', lineHeight: 1.7, background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 8, padding: '10px 14px' }}>
-                <span style={{ fontWeight: 700, color: '#c2410c' }}>Coluna real</span> — o valor é salvo diretamente em uma coluna da tabela do banco de dados. Isso acontece com campos que referenciam outros cadastros, como Obra, Encarregado e Regional. Esses campos permitem filtros e relatórios mais eficientes. <em>Aparecem apenas na seção Registro.</em>
+                <span style={{ fontWeight: 700, color: '#c2410c' }}>Coluna real</span> — o valor é salvo diretamente em uma coluna da tabela do banco de dados. Isso acontece com campos que referenciam outros cadastros, como Obra, Encarregado e Regional. Esses campos permitem filtros e relatórios mais eficientes.
               </div>
               <div style={{ fontSize: 13, color: '#374151', lineHeight: 1.7, background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: 8, padding: '10px 14px' }}>
                 <span style={{ fontWeight: 700, color: '#7c3aed' }}>Metadado</span> — o valor é salvo dentro de um campo JSON da tabela. É o tipo usado para campos livres (texto, número, data, etc.) que não precisam de referência a outro cadastro. Flexível e não exige alteração no banco para adicionar novos campos.
@@ -78,8 +78,9 @@ const TIPO_ICONE = {
   dropdown: '📋', data: '📅', hora: '🕐', checkbox: '☑️', textarea: '📄',
 }
 
-function ehColunaReal(campo, secao) {
-  return secao === 'registro' && !!campo?.is_coluna_real
+// só muda a etiqueta: segue a "Coluna real" do cadastro de campos, nas duas seções
+function ehColunaReal(campo) {
+  return !!campo?.is_coluna_real
 }
 
 const CAMPOS_FIXOS_REGISTRO_BASE = [
@@ -107,7 +108,7 @@ function CampoFixo({ label, tipo, obrigatorio = true }) {
 }
 
 function CampoCard({ f, idx, total, secao, onToggle, onMover, onRemover }) {
-  const isColuna = ehColunaReal(f.config_campos, secao)
+  const isColuna = ehColunaReal(f.config_campos)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'white', border: `1px solid ${isColuna ? '#fed7aa' : '#e5e7eb'}`, borderRadius: 8, padding: '8px 12px' }}>
       <span style={{ fontSize: 16, flexShrink: 0 }}>{TIPO_ICONE[f.config_campos?.tipo] || '📝'}</span>
@@ -297,7 +298,7 @@ export default function FormBuilder() {
       secao,
       obrigatorio: false,
       ordem,
-    }).select('*, config_campos(id, label, nome, tipo)').single()
+    }).select('*, config_campos(id, label, nome, tipo, is_coluna_real, secao_permitida)').single()
     if (error) { alert(error.message); return }
     if (secao === 'registro') setRegistroFields(prev => [...prev, data])
     else setAtividadeFields(prev => [...prev, data])
@@ -343,7 +344,9 @@ export default function FormBuilder() {
     mostrarToast('Ordem atualizada')
   }
 
-  function SecaoForm({ titulo, descricao, cor, fields, secao, fixos }) {
+  // Função chamada direto, não <Componente />: um componente declarado aqui dentro seria um tipo novo a
+  // cada render, remontando a seção e jogando a página para o início.
+  function renderSecao({ titulo, descricao, fields, secao, fixos }) {
     return (
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ marginBottom: 14 }}>
@@ -448,24 +451,10 @@ export default function FormBuilder() {
       </div>
 
       {/* Seção Registro */}
-      <SecaoForm
-        titulo="Seção: Registro"
-        descricao="Campos gerais do lançamento — preenchidos uma vez por dia"
-        cor="#1a56db"
-        fields={registroFields}
-        secao="registro"
-        fixos={CAMPOS_FIXOS_REGISTRO_BASE}
-      />
+      {renderSecao({ titulo: 'Seção: Registro', descricao: 'Campos gerais do lançamento — preenchidos uma vez por dia', fields: registroFields, secao: 'registro', fixos: CAMPOS_FIXOS_REGISTRO_BASE })}
 
       {/* Seção Atividade */}
-      <SecaoForm
-        titulo="Seção: Atividade"
-        descricao="Campos repetidos por linha de serviço — preenchidos em cada atividade"
-        cor="#7c3aed"
-        fields={atividadeFields}
-        secao="atividade"
-        fixos={CAMPOS_FIXOS_ATIVIDADE}
-      />
+      {renderSecao({ titulo: 'Seção: Atividade', descricao: 'Campos repetidos por linha de serviço — preenchidos em cada atividade', fields: atividadeFields, secao: 'atividade', fixos: CAMPOS_FIXOS_ATIVIDADE })}
 
       {/* Seção Colaboradores — preview fixo */}
       <div className="card" style={{ opacity: 0.65 }}>
