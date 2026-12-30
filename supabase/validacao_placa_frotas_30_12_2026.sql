@@ -9,10 +9,20 @@ create or replace function public.fn_prod_placas()
 returns setof text
 language sql stable security definer set search_path = public
 as $$
-  select distinct upper(regexp_replace(v.placa, '[^A-Za-z0-9]', '', 'g'))
-    from public.frota_veiculos v
-   where v.status::text in ('ATIVO', 'OFICINA', 'PARADO')
-     and exists (select 1 from public.d_auth_user u where u.uuid = auth.uid() and u.ativo)
+  with cadastro as (
+    select upper(regexp_replace(v.placa, '[^A-Za-z0-9]', '', 'g')) as p
+      from public.frota_veiculos v
+     where v.status::text in ('ATIVO', 'OFICINA', 'PARADO')
+       and exists (select 1 from public.d_auth_user u where u.uuid = auth.uid() and u.ativo)
+  )
+  -- aceita a placa antiga e a Mercosul: o 5º caractere muda de número para letra (0=A ... 9=J)
+  select p from cadastro
+  union
+  select overlay(p placing chr(65 + substr(p, 5, 1)::int) from 5 for 1) from cadastro
+   where p ~ '^[A-Z]{3}[0-9]{4}$'
+  union
+  select overlay(p placing (ascii(substr(p, 5, 1)) - 65)::text from 5 for 1) from cadastro
+   where p ~ '^[A-Z]{3}[0-9][A-J][0-9]{2}$'
 $$;
 
 -- usada pela web: só responde se a placa digitada existe
