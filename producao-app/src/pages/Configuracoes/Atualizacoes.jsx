@@ -4,6 +4,17 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'f8f29c9',
+    data: '2026-12-30',
+    resumo: 'Aprovação do campo: um lançamento por OS ou obra e correção completa',
+    itens: [
+      'No C&M Gurupi a OS ou a obra voltou para a identificação do lançamento (uma ou outra). Um turno do app com várias gera um lançamento para cada uma',
+      'Lançamento vindo do app de campo não pode ser editado. Ao excluir, saem todos os do mesmo turno e ele volta para Pendentes',
+      '"Corrigir" na aprovação agora altera data, equipe, encarregado, colaboradores e atividades, inclusive incluir',
+      'Na aprovação, ícone de foto em cada atividade e colaboradores agrupados por equipe',
+    ],
+  },
+  {
     versao: '4b2fd8b',
     data: '2026-12-29',
     resumo: 'C&M Gurupi: OS ou obra em cada atividade e correção na aprovação do campo',
