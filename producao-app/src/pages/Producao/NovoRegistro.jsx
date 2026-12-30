@@ -4,7 +4,7 @@ import { supabase } from '../../supabaseClient'
 import { useAuth } from '../../hooks/useAuth'
 import { useCamposDinamicos } from '../../hooks/useCamposDinamicos'
 import CampoDinamico from '../../components/CampoDinamico'
-import { separarObra, errosOsOuObra } from '../../utils/obraAtividade'
+import { separarObra, errosOsOuObra, errosOsOuObraRegistro } from '../../utils/obraAtividade'
 import BotaoCoordsMap from '../../components/BotaoCoordsMap'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
 import { verificarDiaDisponibilidade } from '../../utils/disponibilidade'
@@ -362,6 +362,7 @@ export default function NovoRegistro() {
     if (campoEquipe?.obrigatorio && !equipeId) erros.equipe = 'Obrigatório'
     const campoObra = camposRegistro.find(c => c.config_campos.nome === 'obra_id')
     if (campoObra?.obrigatorio && !obraId) erros.obra_id = 'Obrigatório'
+    Object.assign(erros, errosOsOuObraRegistro(camposRegistro, metaRegistro, obraId))
     const campoEnc = camposRegistro.find(c => c.config_campos.nome === 'encarregado_id')
     if (campoEnc?.obrigatorio && !encarregadoId) erros.encarregado_id = 'Obrigatório'
     const campoReg = camposRegistro.find(c => c.config_campos.nome === 'regional_id')

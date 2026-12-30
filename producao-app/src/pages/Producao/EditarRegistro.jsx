@@ -5,7 +5,7 @@ import jsPDF from 'jspdf'
 import { supabase } from '../../supabaseClient'
 import { useCamposDinamicos } from '../../hooks/useCamposDinamicos'
 import CampoDinamico from '../../components/CampoDinamico'
-import { separarObra, errosOsOuObra } from '../../utils/obraAtividade'
+import { separarObra, errosOsOuObra, errosOsOuObraRegistro } from '../../utils/obraAtividade'
 import BotaoCoordsMap from '../../components/BotaoCoordsMap'
 import SelectPesquisavel from '../../components/SelectPesquisavel'
 import GaleriaFotos from '../../components/GaleriaFotos'
@@ -63,7 +63,9 @@ export default function EditarRegistro() {
   const { id } = useParams()
   const navegar = useNavigate()
   const params = new URLSearchParams(window.location.search)
-  const soLeitura = params.get('modo') === 'visualizar'
+  // lançamento vindo do app de campo não se edita: corrige-se na Aprovação (o banco também recusa)
+  const [doApp, setDoApp] = useState(false)
+  const soLeitura = params.get('modo') === 'visualizar' || doApp
   const modoImagem = params.get('imagem') === '1'
   const modoPdf = params.get('pdf') === '1'
   const modoResumo = modoImagem || modoPdf
@@ -196,6 +198,7 @@ export default function EditarRegistro() {
     const { data: reg } = await supabase
       .from('f_prod_registro').select('*, d_contratos(*)').eq('id', id).single()
     if (!reg) { setCarregando(false); return }
+    setDoApp(!!reg.campo_registro_id)
 
     setContrato(reg.d_contratos)
     setContratoId(String(reg.contrato_id))
@@ -501,6 +504,7 @@ export default function EditarRegistro() {
     if (campoEquipe?.obrigatorio && !equipeId) erros.equipe = 'Obrigatório'
     const campoObra = camposRegistro.find(c => c.config_campos.nome === 'obra_id')
     if (campoObra?.obrigatorio && !obraId) erros.obra_id = 'Obrigatório'
+    Object.assign(erros, errosOsOuObraRegistro(camposRegistro, metaRegistro, obraId))
     const campoEnc = camposRegistro.find(c => c.config_campos.nome === 'encarregado_id')
     if (campoEnc?.obrigatorio && !encarregadoId) erros.encarregado_id = 'Obrigatório'
     const campoReg = camposRegistro.find(c => c.config_campos.nome === 'regional_id')
@@ -902,7 +906,7 @@ export default function EditarRegistro() {
       <div className="pagina-header">
         <h1 className="pagina-titulo">{soLeitura ? 'Visualizar' : 'Editar'} Lançamento #{id}</h1>
         <div style={{ display: 'flex', gap: 8 }}>
-          {soLeitura && (
+          {soLeitura && !doApp && (
             <button className="btn btn-primario" onClick={() => navegar(`/producao/${id}/editar`)}>
               Editar
             </button>
@@ -914,6 +918,12 @@ export default function EditarRegistro() {
       {erro && <div className="alerta alerta-erro">{erro}</div>}
 
       <OrigemCampo registroId={id} />
+      {doApp && (
+        <div className="alerta" style={{ background: '#fef3c7', color: '#92400e', marginBottom: 16 }}>
+          Vindo do app de campo: não pode ser editado. Para corrigir, exclua o lançamento (saem todos os do mesmo turno),
+          corrija na Aprovação e lance de novo.
+        </div>
+      )}
 
       {(() => {
         const colabDisponivel = !!((logicaContrato && tipoEquipeId) || (colaboradores.length > 0 && equipeId))
@@ -965,7 +975,7 @@ export default function EditarRegistro() {
                 style={{ background: '#f9fafb', cursor: 'not-allowed' }} />
             </div>
 
-          </div>
+            </div>
 
           {camposRegistro.length > 0 && (
             <>

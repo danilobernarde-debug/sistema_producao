@@ -16,3 +16,13 @@ export function errosOsOuObra(camposAtividade, meta, idx) {
   if (os && meta.obra_id) return { [`at_${idx}_obra_id`]: 'Informe só a OS ou só a obra' }
   return {}
 }
+
+/** Com os dois campos no registro (um lançamento por OS ou obra), vale um ou outro. */
+export function errosOsOuObraRegistro(camposRegistro, meta, obraId) {
+  const tem = nome => camposRegistro.some(c => c.config_campos.nome === nome)
+  if (!tem('os') || !tem('obra_id')) return {}
+  const os = String(meta.os ?? '').trim()
+  if (!os && !obraId) return { obra_id: 'Informe a OS ou a obra' }
+  if (os && obraId) return { obra_id: 'Informe só a OS ou só a obra' }
+  return {}
+}

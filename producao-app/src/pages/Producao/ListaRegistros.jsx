@@ -296,7 +296,7 @@ export default function ListaRegistros() {
     }
 
     let baseQ = supabase.from('f_prod_registro')
-      .select('id, data_producao, contrato_id, tipo_equipe_id, equipe_id, encarregado_id, obra_id, fn_prod_obras, metadata_registro, criado_em, criado_por_id', { count: 'exact' })
+      .select('id, data_producao, contrato_id, tipo_equipe_id, equipe_id, encarregado_id, obra_id, fn_prod_obras, campo_registro_id, metadata_registro, criado_em, criado_por_id', { count: 'exact' })
 
     if (ordem) baseQ = baseQ.order(ordem.ordem, { ascending: ordem.asc })
     baseQ = baseQ.order('data_producao', { ascending: false })
@@ -367,9 +367,11 @@ export default function ListaRegistros() {
   async function excluir(id) {
     const { error } = await supabase.from('f_prod_registro').delete().eq('id', id)
     if (error) { alert(`Erro ao excluir: ${error.message}`); return }
+    setConfirmarExcluir(null)
+    // lançamento do app leva junto os outros do mesmo turno: recarrega a lista
+    if (registrosRaw.find(r => r.id === id)?.campo_registro_id) { buscar(pagina); return }
     setRegistrosRaw(prev => prev.filter(r => r.id !== id))
     setTotal(prev => prev - 1)
-    setConfirmarExcluir(null)
   }
 
   // Janela do botão direito no título da coluna: aplica filtro rápido + ordenação
@@ -713,7 +715,7 @@ export default function ListaRegistros() {
                       }}>
                         <MenuAcoes
                           onVisualizar={() => navegar(`/producao/${r.id}/editar?modo=visualizar`)}
-                          onEditar={() => navegar(`/producao/${r.id}/editar`)}
+                          onEditar={r.campo_registro_id ? null : () => navegar(`/producao/${r.id}/editar`)}
                           onPdf={() => navegar(`/producao/${r.id}/editar?modo=visualizar&pdf=1`)}
                           onImagem={() => navegar(`/producao/${r.id}/editar?modo=visualizar&imagem=1`)}
                           onExcluir={() => setConfirmarExcluir(r.id)}
@@ -771,6 +773,8 @@ export default function ListaRegistros() {
             <h2 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 600, color: '#1e2a3b' }}>Confirmar exclusão</h2>
             <p style={{ margin: '0 0 20px', color: '#374151', fontSize: 14 }}>
               Excluir o registro <strong>#{confirmarExcluir}</strong>? Esta ação não pode ser desfeita.
+              {registrosRaw.find(r => r.id === confirmarExcluir)?.campo_registro_id &&
+                ' Veio do app de campo: os outros lançamentos do mesmo turno também serão excluídos, e o turno volta para a Aprovação.'}
             </p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn btn-secundario" onClick={() => setConfirmarExcluir(null)}>Cancelar</button>
@@ -829,7 +833,7 @@ function MenuAcoes({ onVisualizar, onEditar, onExcluir, onPdf, onImagem }) {
             { label: 'Resumo (PDF)',    onClick: onPdf,        cor: '#374151' },
             { label: 'Resumo (imagem)', onClick: onImagem,     cor: '#374151' },
             { label: 'Excluir',         onClick: onExcluir,    cor: '#dc2626' },
-          ].map(({ label, onClick, cor }) => (
+          ].filter(a => a.onClick).map(({ label, onClick, cor }) => (
             <button key={label} onClick={() => { setAberto(false); onClick() }} style={{
               display: 'block', width: '100%', textAlign: 'left',
               padding: '8px 14px', fontSize: 13, background: 'none', border: 'none',

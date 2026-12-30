@@ -13,9 +13,13 @@ export default function OrigemCampo({ registroId }) {
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      const { data } = await supabase.from('campo_registros_producao')
+      // um turno pode ter vários lançamentos: o vínculo vale o do lançamento
+      const { data: reg } = await supabase.from('f_prod_registro').select('campo_registro_id').eq('id', registroId).maybeSingle()
+      const consulta = supabase.from('campo_registros_producao')
         .select('id, criado_por_id, avaliado_por_id, avaliado_em, recebido_em')
-        .eq('f_prod_registro_id', registroId).maybeSingle()
+      const { data } = await (reg?.campo_registro_id
+        ? consulta.eq('id', reg.campo_registro_id)
+        : consulta.eq('f_prod_registro_id', registroId)).maybeSingle()
       let nomes = {}
       if (data) {
         const ids = [data.criado_por_id, data.avaliado_por_id].filter(Boolean)

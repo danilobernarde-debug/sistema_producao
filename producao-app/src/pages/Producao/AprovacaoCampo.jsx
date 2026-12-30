@@ -88,6 +88,24 @@ function mensagemErro(error) {
   return msg
 }
 
+// Câmera da atividade: azul e com a quantidade quando há foto; apagada quando não há.
+function IconeFotos({ fotos, onAbrir }) {
+  const tem = fotos.length > 0
+  const titulo = tem ? `Ver ${fotos.length} foto(s) da atividade` : 'Atividade sem foto'
+  return (
+    <button type="button" onClick={() => onAbrir(fotos)} disabled={!tem} title={titulo} aria-label={titulo}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, padding: '3px 6px', borderRadius: 6,
+        border: `1px solid ${tem ? '#93c5fd' : '#e5e7eb'}`, background: tem ? '#dbeafe' : 'transparent',
+        color: tem ? '#1d4ed8' : '#cbd5e1', cursor: tem ? 'zoom-in' : 'default', fontSize: 11, fontWeight: 700 }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+      {tem && fotos.length}
+    </button>
+  )
+}
+
 export default function AprovacaoCampo() {
   const [aba, setAba] = useState('pendente')
   const [contagem, setContagem] = useState({ pendente: 0, aprovado: 0, rejeitado: 0 })
@@ -361,7 +379,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   const [colaboradores, setColaboradores] = useState([])
   const [fotos, setFotos] = useState([])
   const [erroCarga, setErroCarga] = useState('')
-  const [fotoAberta, setFotoAberta] = useState(null) // índice da foto ampliada
+  const [fotoAberta, setFotoAberta] = useState(null) // { lista, indice } da foto ampliada
   const [modo, setModo] = useState('ver') // ver | rejeitar | corrigir
   const [motivo, setMotivo] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -421,6 +439,13 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   // Cada cópia grava em f_prod_arquivos um nome "campo_<início do id da foto>".
   const [copiadas, setCopiadas] = useState(null) // null = ainda não conferido
   const [avisoCopia, setAvisoCopia] = useState('')
+
+  const [lancados, setLancados] = useState([])
+  useEffect(() => {
+    if (r.status !== 'aprovado') return
+    supabase.from('f_prod_registro').select('id, obra_id, metadata_registro').eq('campo_registro_id', r.id).order('id')
+      .then(({ data }) => setLancados(data || []))
+  }, [r.id])
 
   async function conferirCopias() {
     const { data, error } = await supabase.from('f_prod_arquivos').select('name').eq('registro_id', r.f_prod_registro_id)
@@ -497,7 +522,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
   async function aprovar() {
     if (semPreco > 0 && !window.confirm(
       `${semPreco} atividade(s) estão sem preço calculado no celular e serão lançadas com valor em branco ` +
-      '(depois dá para corrigir em Produção → Editar). Aprovar mesmo assim?'
+      '(depois de lançado não se edita em Produção). Aprovar mesmo assim?'
     )) return
     setSalvando(true); setErro('')
     const { data, error } = await supabase.rpc('fn_prod_aprovar_registro_campo', { p_id: r.id })
@@ -608,10 +633,12 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
           {r.status === 'aprovado' && r.f_prod_registro_id && (
             <div style={{ ...estilos.faixa, background: '#dcfce7', color: '#166534', borderColor: '#bbf7d0' }}>
               <span>
-                Lançado em Produção como registro nº {r.f_prod_registro_id}.{' '}
-                <Link to={`/producao/${r.f_prod_registro_id}/editar`} style={{ color: '#166534', fontWeight: 600 }}>
-                  Abrir registro
-                </Link>
+                Lançado em Produção:{' '}
+                {(lancados.length ? lancados : [{ id: r.f_prod_registro_id }]).map(l => (
+                  <Link key={l.id} to={`/producao/${l.id}/editar?modo=visualizar`} style={{ color: '#166534', fontWeight: 600, marginRight: 12 }}>
+                    nº {l.id}{l.metadata_registro?.os ? ` (OS ${l.metadata_registro.os})` : l.obra_id ? ` (obra ${l.obra_id})` : ''}
+                  </Link>
+                ))}
               </span>
             </div>
           )}
@@ -626,9 +653,9 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
             <div className="loading" style={{ padding: 30 }}><div className="spinner" />Carregando...</div>
           ) : (
             <>
-              <Bloco titulo={`Atividades (${atividades.length})`}>
+              <Bloco titulo={modo === 'corrigir' ? 'Correção' : `Atividades (${atividades.length})`}>
                 {modo === 'corrigir' ? (
-                  <EditorCorrecao registro={r} atividades={emOrdem} onVoltar={() => setModo('ver')} onAprovado={n => { setModo('ver'); concluirAprovacao(n) }} />
+                  <EditorCorrecao registro={r} atividades={emOrdem} colaboradores={colaboradores} onVoltar={() => setModo('ver')} onAprovado={n => { setModo('ver'); concluirAprovacao(n) }} />
                 ) : (
                 <>
                 <div className="tabela-container">
@@ -654,7 +681,11 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                           )}
                           <tr>
                             <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
-                              <div>{a._atv ? `${a._atv.codigo_op ? `[${a._atv.codigo_op}] ` : ''}${a._atv.descricao}` : `Atividade #${a.atividade_id}`}</div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <IconeFotos fotos={fotos.filter(f => f.atividade_registro_id === a.id && f._url)}
+                                  onAbrir={lista => setFotoAberta({ lista, indice: 0 })} />
+                                <span>{a._atv ? `${a._atv.codigo_op ? `[${a._atv.codigo_op}] ` : ''}${a._atv.descricao}` : `Atividade #${a.atividade_id}`}</span>
+                              </div>
                               {meta.length > 0 && (
                                 <div style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
                                   {meta.map(([k, v]) => `${camposLabel[k] || k}: ${textoValor(v)}`).join(' · ')}
@@ -692,19 +723,28 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
 
               <HistoricoCorrecoes registroId={r.id} />
 
-              <Bloco titulo={`Colaboradores presentes (${colaboradores.length})`}>
-                {colaboradores.length === 0 ? (
-                  <div style={{ color: '#6b7280', fontSize: 13 }}>Nenhum colaborador informado.</div>
-                ) : (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {colaboradores.map(c => (
-                      <span key={c.colaborador_id} style={estilos.chip}>
-                        {c._nome}{c._equipe ? <span style={{ color: '#6b7280' }}> · {c._equipe}</span> : null}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </Bloco>
+              {modo !== 'corrigir' && (
+                <Bloco titulo={`Colaboradores presentes (${colaboradores.length})`}>
+                  {colaboradores.length === 0 ? (
+                    <div style={{ color: '#6b7280', fontSize: 13 }}>Nenhum colaborador informado.</div>
+                  ) : (
+                    <div className="tabela-container">
+                      <table className="tabela">
+                        <tbody>
+                          {[...new Set(colaboradores.map(c => c._equipe || 'Sem equipe'))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })).map(equipe => (
+                            <Fragment key={equipe}>
+                              <tr><td style={{ fontWeight: 700, background: '#f3f4f6' }}>{equipe}</td></tr>
+                              {colaboradores.filter(c => (c._equipe || 'Sem equipe') === equipe)
+                                .sort((a, b) => String(a._nome).localeCompare(String(b._nome), 'pt-BR', { numeric: true }))
+                                .map(c => <tr key={c.colaborador_id}><td>{c._nome}</td></tr>)}
+                            </Fragment>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Bloco>
+              )}
 
               <Bloco titulo={`Fotos (${fotos.length})`}>
                 {(faltamCopiar.length > 0 || faltamMover.length > 0 || avisoCopia) && (
@@ -728,7 +768,7 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
                     {fotos.map((f, i) => (
                       f._url ? (
-                        <button key={f.id} type="button" onClick={() => setFotoAberta(i)} title={`Tirada em ${dataHoraBr(f.tirada_em)} — clique para ampliar`}
+                        <button key={f.id} type="button" onClick={() => setFotoAberta({ lista: fotos, indice: i })} title={`Tirada em ${dataHoraBr(f.tirada_em)} — clique para ampliar`}
                           style={{ padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}>
                           <img src={f._url} alt="Foto do registro" loading="lazy"
                             style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6, border: '1px solid #e5e7eb', display: 'block' }} />
@@ -746,11 +786,11 @@ function Detalhe({ registro: r, camposLabel, onFechar, onConcluir }) {
           )}
         </div>
 
-        {fotoAberta !== null && fotos[fotoAberta]?._url && (
+        {fotoAberta?.lista[fotoAberta.indice]?._url && (
           <VisualizadorFoto
-            fotos={fotos}
-            indice={fotoAberta}
-            onMudar={setFotoAberta}
+            fotos={fotoAberta.lista}
+            indice={fotoAberta.indice}
+            onMudar={indice => setFotoAberta(f => ({ ...f, indice }))}
             onFechar={() => setFotoAberta(null)}
             nomeBase={`registro-${dataBr(r.data_producao).replaceAll('/', '-')}`}
           />
