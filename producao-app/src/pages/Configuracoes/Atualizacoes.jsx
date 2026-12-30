@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '23b2575',
+    data: '2026-12-30',
+    resumo: 'Placa do lançamento conferida no cadastro do Frotas',
+    itens: [
+      'Ao salvar um lançamento, a placa precisa existir no Frotas (veículo ativo, em oficina ou parado). Veículo novo tem de ser cadastrado lá antes',
+    ],
+  },
+  {
     versao: 'f8f29c9',
     data: '2026-12-30',
     resumo: 'Aprovação do campo: um lançamento por OS ou obra e correção completa',
