@@ -4,6 +4,17 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: '4b2fd8b',
+    data: '2026-12-29',
+    resumo: 'C&M Gurupi: OS ou obra em cada atividade e correção na aprovação do campo',
+    itens: [
+      'No C&M Gurupi cada atividade tem uma OS ou uma obra, ao lançar, editar e aprovar',
+      'Lista, anexos, exportação e relatórios consideram a obra de cada atividade',
+      'Na aprovação do campo, "Corrigir" ajusta OS, obra e quantidade ou exclui itens e lança direto em Produção. O encarregado recebe o aviso no app e marca "Ciente"',
+      'Editor de formulário: a página não volta mais para o início ao alterar um campo, e a etiqueta segue a "Coluna Real"',
+    ],
+  },
+  {
     versao: 'cc9604e',
     data: '2026-12-29',
     resumo: 'Aprovação do campo: fotos dos rejeitados vão para o SharePoint',
