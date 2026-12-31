@@ -4,6 +4,14 @@ import { useNavigate } from 'react-router-dom'
 // Ao fazer uma mudança relevante no sistema, adicionar uma entrada nova aqui.
 const VERSOES = [
   {
+    versao: 'bae3ea1',
+    data: '2026-12-31',
+    resumo: 'Entrar no site não derruba mais o login do app de campo',
+    itens: [
+      'Quando o site recusa a entrada (perfil Encarregado ou usuário desativado), encerra só aquele navegador, e não os outros aparelhos da pessoa',
+    ],
+  },
+  {
     versao: '23b2575',
     data: '2026-12-30',
     resumo: 'Placa do lançamento conferida no cadastro do Frotas',
