@@ -42,7 +42,7 @@ export function AuthProvider({ children }) {
       setPerfil(null)
       setUsuario(null)
       setCarregando(false)
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: 'local' })
       return
     }
     // Perfil Encarregado: só usa o aplicativo de campo, não entra no sistema web.
@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
       setPerfil(null)
       setUsuario(null)
       setCarregando(false)
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: 'local' })
       return
     }
     setPerfil(data)
